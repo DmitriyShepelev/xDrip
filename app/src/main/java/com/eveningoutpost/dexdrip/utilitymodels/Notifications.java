@@ -148,7 +148,11 @@ public class Notifications extends IntentService {
             ReadPerfs(context);
             unclearReading = notificationSetter(context);
             scheduleWakeup(context, unclearReading);
-            context.startService(new Intent(context, MissedReadingService.class));
+            try {
+                context.startService(new Intent(context, MissedReadingService.class));
+            } catch (RuntimeException e) {
+                Log.e(TAG, "Cannot start MissedReadingService from background", e);
+            }
 
         } finally {
             JoH.releaseWakeLock(wl);

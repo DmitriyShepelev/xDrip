@@ -3,11 +3,10 @@ package com.eveningoutpost.dexdrip.alert;
 import static com.eveningoutpost.dexdrip.models.JoH.cancelNotification;
 import static com.eveningoutpost.dexdrip.models.JoH.msSince;
 import static com.eveningoutpost.dexdrip.models.JoH.niceTimeScalar;
-import static com.eveningoutpost.dexdrip.models.JoH.niceTimeScalarNatural;
 import static com.eveningoutpost.dexdrip.models.JoH.showNotification;
 import static com.eveningoutpost.dexdrip.models.JoH.tsl;
 import static com.eveningoutpost.dexdrip.utilitymodels.Constants.SENSORY_EXPIRY_NOTIFICATION_ID;
-import static com.eveningoutpost.dexdrip.utilitymodels.NotificationChannels.GENERAL_CHANNEL;
+import static com.eveningoutpost.dexdrip.utilitymodels.NotificationChannels.SENSOR_EXPIRY_CHANNEL;
 
 import com.eveningoutpost.dexdrip.Home;
 import com.eveningoutpost.dexdrip.R;
@@ -43,15 +42,17 @@ public class SensorExpiry extends BaseAlert {
     private static final Persist.Long followerNotified = new Persist.Long("PREF_SENSOR_EXPIRE_FOLLOWER_NOTIFIED");
 
     public SensorExpiry() {
-        super("Sensor Expiry", When.ChargeChange, When.ScreenOn);
+        super("Sensor Expiry", When.Reading, When.ChargeChange, When.ScreenOn);
     }
 
     @Override
     public boolean activate() {
-        val expiry = niceTimeScalarNatural(SensorDays.get().getRemainingSensorPeriodInMs(), 1);
-        val expireMsg = xdrip.gs(R.string.sensor_will_expire_in, expiry);
+        val remainingMs = SensorDays.get().getRemainingSensorPeriodInMs();
+        val expiryTime = new java.util.Date(System.currentTimeMillis() + remainingMs);
+        val timeStr = new java.text.SimpleDateFormat("EEE h:mm a", java.util.Locale.getDefault()).format(expiryTime);
+        val expireMsg = xdrip.gs(R.string.sensor_will_expire_on, timeStr);
         showExpiryNotification(expireMsg);
-        Treatments.create_note(NOTE_PREFIX + expireMsg, tsl()); // TODO i18n but note classifier also needs updating for that
+        Treatments.create_note(NOTE_PREFIX + expireMsg, tsl());
         UserError.Log.uel(TAG, "Sensor will expire soon");
         return true;
     }
@@ -59,7 +60,7 @@ public class SensorExpiry extends BaseAlert {
     private static void showExpiryNotification(final String message) {
         val notificationId = SENSORY_EXPIRY_NOTIFICATION_ID;
         cancelNotification(notificationId);
-        showNotification(xdrip.gs(R.string.sensor_expiring), message, null, notificationId, GENERAL_CHANNEL, true, true, null, null, null, true);
+        showNotification(xdrip.gs(R.string.sensor_expiring), message, null, notificationId, SENSOR_EXPIRY_CHANNEL, true, true, null, null, null, true);
     }
 
     /**
@@ -95,7 +96,8 @@ public class SensorExpiry extends BaseAlert {
      * Check if this is a note about sensor expiry
      */
     static boolean isExpiryNote(final String note) {
-        return Localized.appearsIn(R.string.sensor_will_expire_in, note);
+        return Localized.appearsIn(R.string.sensor_will_expire_in, note)
+                || Localized.appearsIn(R.string.sensor_will_expire_on, note);
     }
 
     // notes can be joined onto each other, so show just the expiry message

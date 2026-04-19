@@ -2057,6 +2057,7 @@
     <string name="sensor_expiring">Sensor expiring</string>
     <string name="sensor_will_expire_in">Sensor will expire in %1$s</string>
     <string name="xdrip_update">xDrip Update</string>
+    <string name="sensor_will_expire_on">Sensor will expire on %1$s</string>
     <string name="a_new_version_on_channel_1_s_is_available">A new version on channel %1$s is available</string>
     <string name="today">Today</string>
     <string name="yesterday">Yesterday</string>

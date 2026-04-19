@@ -180,8 +180,8 @@
 -keep class com.eveningoutpost.dexdrip.eassist.EmergencyContact { *; }
 -keep class com.eveningoutpost.dexdrip.adapters.ObservableArrayMapNoNotify { *; }
 -keep class com.eveningoutpost.dexdrip.utilitymodels.PrefsViewString { *; }
--keep class com.google.gson.reflect.TypeToken
--keep class * extends com.google.gson.reflect.TypeToken
+-keep class com.google.gson.reflect.TypeToken { *; }
+-keep class * extends com.google.gson.reflect.TypeToken { *; }
 -keepattributes Signature
 
 # Keep Retrofit interfaces and their methods

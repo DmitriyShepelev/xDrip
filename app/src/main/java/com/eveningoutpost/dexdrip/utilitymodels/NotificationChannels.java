@@ -42,6 +42,7 @@ public class NotificationChannels {
     public static final String ONGOING_CHANNEL = "ongoingChannel";
     public static final String GENERAL_CHANNEL = "generalChannel"; // This should be used for all existing notifications that have null for their channel.
     public static final String OTHER_ALERTS_CHANNEL = "otherAlertsChannel"; // This is the channel for all Other alerts.
+    public static final String SENSOR_EXPIRY_CHANNEL = "sensorExpiryChannel";
 
     // get a localized string for each channel / group name
     public static String getString(String id) {
@@ -58,6 +59,7 @@ public class NotificationChannels {
         map.put(ONGOING_CHANNEL, xdrip.getAppContext().getString(R.string.ongoing_notification));
         map.put(GENERAL_CHANNEL, xdrip.getAppContext().getString(R.string.general_notifications));
         map.put(OTHER_ALERTS_CHANNEL, xdrip.getAppContext().getString(R.string.other_alert_notifications));
+        map.put(SENSOR_EXPIRY_CHANNEL, "Sensor Expiry");
     }
 
 
@@ -138,6 +140,24 @@ public class NotificationChannels {
             getNotifManager().deleteNotificationChannel(group.getId());
         }
 
+    }
+
+    @TargetApi(26)
+    public static void ensureSensorExpiryChannel() {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                final NotificationChannel channel = new NotificationChannel(
+                        SENSOR_EXPIRY_CHANNEL,
+                        "Sensor Expiry",
+                        NotificationManager.IMPORTANCE_HIGH);
+                channel.setDescription("Sensor expiry alerts");
+                channel.enableVibration(true);
+                channel.setVibrationPattern(new long[]{0, 1000, 300, 1000, 300, 1000});
+                getNotifManager().createNotificationChannel(channel);
+            }
+        } catch (Exception e) {
+            UserError.Log.e(TAG, "Error creating sensor expiry channel", e);
+        }
     }
 
     @TargetApi(26)
