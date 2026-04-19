@@ -515,9 +515,17 @@ public class CollectionServiceStarter {
             } catch (NullPointerException e) {
                 Log.d(TAG, "Null pointer exception in startServiceCompat");
             }
-            mContext.startForegroundService(intent);
+            try {
+                mContext.startForegroundService(intent);
+            } catch (RuntimeException e) {
+                Log.e(TAG, "Cannot start foreground service from background", e);
+            }
         } else {
-            mContext.startService(intent);
+            try {
+                mContext.startService(intent);
+            } catch (RuntimeException e) {
+                Log.e(TAG, "Cannot start service from background", e);
+            }
         }
     }
 
