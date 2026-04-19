@@ -3,6 +3,7 @@ package com.eveningoutpost.dexdrip.wearintegration;
 import android.annotation.SuppressLint;
 import android.app.ActivityManager;
 import android.app.PendingIntent;
+import android.os.Build;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -248,7 +249,7 @@ public class WatchUpdaterService extends WearableListenerService implements
             if (Ob1G5CollectionService.usingNativeMode()) {
                 final String ob1QueueJson = Ob1G5StateMachine.extractQueueJson();
                 if (ob1QueueJson != null) {
-                    xdrip.getAppContext().startService(new Intent(xdrip.getAppContext(), WatchUpdaterService.class).setAction(WatchUpdaterService.ACTION_SEND_G5_QUEUE).putExtra("queueData", ob1QueueJson));
+                    Home.startServiceCompat(xdrip.getAppContext(), new Intent(xdrip.getAppContext(), WatchUpdaterService.class).setAction(WatchUpdaterService.ACTION_SEND_G5_QUEUE).putExtra("queueData", ob1QueueJson));
                 }
             }
         }
@@ -909,7 +910,7 @@ public class WatchUpdaterService extends WearableListenerService implements
 
     public static void startServiceAndResendData(long since) {
         UserError.Log.d(TAG, "Requesting to resend data");
-        xdrip.getAppContext().startService(new Intent(xdrip.getAppContext(), WatchUpdaterService.class).setAction(WatchUpdaterService.ACTION_RESEND).putExtra("resend-since", since));
+        Home.startServiceCompat(xdrip.getAppContext(), new Intent(xdrip.getAppContext(), WatchUpdaterService.class).setAction(WatchUpdaterService.ACTION_RESEND).putExtra("resend-since", since));
     }
 
     public static void startServiceAndResendDataIfNeeded(final long since) {
@@ -923,6 +924,20 @@ public class WatchUpdaterService extends WearableListenerService implements
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                final android.app.NotificationChannel channel = new android.app.NotificationChannel(
+                        "watchUpdater", "Watch Sync", android.app.NotificationManager.IMPORTANCE_LOW);
+                ((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE))
+                        .createNotificationChannel(channel);
+                startForeground(8815, new android.app.Notification.Builder(this, "watchUpdater")
+                        .setSmallIcon(R.drawable.ic_action_communication_invert_colors_on)
+                        .setContentTitle("Syncing watch")
+                        .build());
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to start foreground", e);
+            }
+        }
         final PowerManager.WakeLock wl = JoH.getWakeLock("watchupdate-onstart", 60000);
         wear_integration = mPrefs.getBoolean("wear_sync", false);
 

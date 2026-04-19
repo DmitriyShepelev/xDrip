@@ -48,6 +48,7 @@ public class NotificationChannels {
     public static final String BG_PERSISTENT_HIGH_CHANNEL = "bgPersistentHighChannel";
     public static final String CALIBRATION_CHANNEL = "calibrationChannel";
     public static final String ONGOING_CHANNEL = "ongoingChannel";
+    public static final String SENSOR_EXPIRY_CHANNEL = "sensorExpiryChannel";
 
     // get a localized string for each channel / group name
     public static String getString(String id) {
@@ -72,6 +73,7 @@ public class NotificationChannels {
         map.put(BG_PERSISTENT_HIGH_CHANNEL, xdrip.getAppContext().getString(R.string.persistent_high_alert));
         map.put(CALIBRATION_CHANNEL, xdrip.getAppContext().getString(R.string.calibration_alerts));
         map.put(ONGOING_CHANNEL, "Ongoing Notification");
+        map.put(SENSOR_EXPIRY_CHANNEL, "Sensor Expiry");
     }
 
 
@@ -160,6 +162,24 @@ public class NotificationChannels {
             return false;
         }
         return Pref.getBooleanDefaultFalse("notification_channels_grouping");
+    }
+
+    @TargetApi(26)
+    public static void ensureSensorExpiryChannel() {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                final NotificationChannel channel = new NotificationChannel(
+                        SENSOR_EXPIRY_CHANNEL,
+                        "Sensor Expiry",
+                        NotificationManager.IMPORTANCE_HIGH);
+                channel.setDescription("Sensor expiry alerts");
+                channel.enableVibration(true);
+                channel.setVibrationPattern(new long[]{0, 1000, 300, 1000, 300, 1000});
+                getNotifManager().createNotificationChannel(channel);
+            }
+        } catch (Exception e) {
+            UserError.Log.e(TAG, "Error creating sensor expiry channel", e);
+        }
     }
 
     @TargetApi(26)

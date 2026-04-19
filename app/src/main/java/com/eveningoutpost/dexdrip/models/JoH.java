@@ -1365,7 +1365,11 @@ public class JoH {
     }
 
     public static void startService(Class c) {
-        xdrip.getAppContext().startService(new Intent(xdrip.getAppContext(), c));
+        try {
+            xdrip.getAppContext().startService(new Intent(xdrip.getAppContext(), c));
+        } catch (RuntimeException e) {
+            Log.e("JoH", "Cannot start service " + c.getSimpleName() + " from background", e);
+        }
     }
 
     public static void startService(final Class c, final String... args) {
@@ -1383,7 +1387,11 @@ public class JoH {
         for (int i = 0; i < args.length; i += 2) {
             intent.putExtra(args[i], args[i + 1]);
         }
-        xdrip.getAppContext().startService(intent);
+        try {
+            xdrip.getAppContext().startService(intent);
+        } catch (RuntimeException e) {
+            Log.e("JoH", "Cannot start service " + c.getSimpleName() + " from background", e);
+        }
     }
 
 

@@ -7,6 +7,7 @@ import android.content.IntentFilter;
 
 import com.eveningoutpost.dexdrip.models.UserError.Log;
 import com.eveningoutpost.dexdrip.utilitymodels.Inevitable;
+import com.eveningoutpost.dexdrip.utilitymodels.NotificationChannels;
 import com.eveningoutpost.dexdrip.xdrip;
 
 import java.util.LinkedList;
@@ -43,6 +44,7 @@ public class Poller {
 
     // call from application start
     public static void init() {
+        NotificationChannels.ensureSensorExpiryChannel();
         try {
             val intentFilter = new IntentFilter();
             intentFilter.addAction(Intent.ACTION_SCREEN_ON);

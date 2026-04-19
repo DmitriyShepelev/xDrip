@@ -63,6 +63,7 @@ public class WakeLockTrampoline extends BroadcastReceiver {
 
         ComponentName startResult;
 
+        try {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
             //    && BuildConfig.targetSDK >= Build.VERSION_CODES.N
                 && ForegroundServiceStarter.shouldRunCollectorInForeground()) {
@@ -74,6 +75,10 @@ public class WakeLockTrampoline extends BroadcastReceiver {
             startResult = context.startForegroundService(serviceIntent);
         } else {
             startResult = context.startService(serviceIntent);
+        }
+        } catch (RuntimeException e) {
+            UserError.Log.e(TAG, "Cannot start service from background", e);
+            return;
         }
         if (D) UserError.Log.d(TAG, "Start result: " + startResult);
 
