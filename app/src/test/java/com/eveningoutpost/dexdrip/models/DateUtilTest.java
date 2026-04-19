@@ -11,7 +11,7 @@ import org.junit.runner.manipulation.Alphanumeric;
 import org.junit.runners.Parameterized;
 
 import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
+import java.lang.reflect.Method;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
@@ -29,11 +29,18 @@ public class DateUtilTest {
     public static Date dtExpected = Date.from(Instant.parse("2018-03-03T11:22:48.000Z"));
 
     static void setFinalStatic(Field field, Object newValue) throws Exception {
-        field.setAccessible(true);
-        Field modifiersField = Field.class.getDeclaredField("modifiers");
-        modifiersField.setAccessible(true);
-        modifiersField.setInt(field, field.getModifiers() & ~Modifier.FINAL);
-        field.set(null, newValue);
+        // Use sun.misc.Unsafe via reflection to bypass JDK 17 restrictions
+        // (Field.modifiers was removed in JDK 12+)
+        Class<?> unsafeClass = Class.forName("sun.misc.Unsafe");
+        Field unsafeField = unsafeClass.getDeclaredField("theUnsafe");
+        unsafeField.setAccessible(true);
+        Object unsafe = unsafeField.get(null);
+        Method staticFieldBase = unsafeClass.getMethod("staticFieldBase", Field.class);
+        Method staticFieldOffset = unsafeClass.getMethod("staticFieldOffset", Field.class);
+        Method putInt = unsafeClass.getMethod("putInt", Object.class, long.class, int.class);
+        Object base = staticFieldBase.invoke(unsafe, field);
+        long offset = (long) staticFieldOffset.invoke(unsafe, field);
+        putInt.invoke(unsafe, base, offset, ((Integer) newValue).intValue());
     }
 
     @RunWith(Parameterized.class)
