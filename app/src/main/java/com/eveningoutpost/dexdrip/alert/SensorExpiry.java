@@ -21,27 +21,18 @@ import com.eveningoutpost.dexdrip.utilitymodels.Pref;
 import com.eveningoutpost.dexdrip.utils.Localized;
 import com.eveningoutpost.dexdrip.xdrip;
 
-import java.util.TreeSet;
-
 import lombok.val;
 
 /**
  * JamOrHam
  *
- * Sensor Expiry alert. Triggers when passing threshold times when user should be able to notice
+ * Sensor Expiry alert. Triggers at a user-configured number of minutes before sensor expiry.
  */
 
 public class SensorExpiry extends BaseAlert {
 
     private static final String TAG = SensorExpiry.class.getSimpleName();
     private static final long NOT_ALERTED = Long.MAX_VALUE;
-    private static final long[] DEFAULT_THRESHOLDS = {
-            // need to be in ascending order so first hit is first applicable to avoid multiple triggers
-            Constants.HOUR_IN_MS * 2,
-            Constants.HOUR_IN_MS * 6,
-            Constants.HOUR_IN_MS * 12,
-            Constants.HOUR_IN_MS * 24,
-    };
 
     static final String NOTE_PREFIX = "Warning: ";
     // a note which took longer than this to reach us is too late to be worth alerting on
@@ -113,33 +104,24 @@ public class SensorExpiry extends BaseAlert {
         return index >= 0 ? note.substring(index + NOTE_PREFIX.length()) : note;
     }
 
-    private static long[] getThresholds() {
+    private static long getThresholdMs() {
         val userMinutes = Pref.getStringToInt("sensor_expiry_advance_minutes", 0);
         if (userMinutes <= 0) {
-            return DEFAULT_THRESHOLDS;
+            return 0;
         }
-        val userMs = (long) userMinutes * Constants.MINUTE_IN_MS;
-        // Use TreeSet for sorted unique merge with the default thresholds
-        val sorted = new TreeSet<java.lang.Long>();
-        for (val t : DEFAULT_THRESHOLDS) {
-            sorted.add(t);
-        }
-        sorted.add(userMs);
-        val result = new long[sorted.size()];
-        int i = 0;
-        for (val v : sorted) {
-            result[i++] = v;
-        }
-        return result;
+        return (long) userMinutes * Constants.MINUTE_IN_MS;
     }
 
     @Override
     public boolean isMet() {
+        val threshold = getThresholdMs();
+        if (threshold <= 0) {
+            return false;
+        }
         val sd = SensorDays.get();
         if (sd.isValid()) {
             val now = sd.getRemainingSensorPeriodInMs();
             val last = remaining.get();
-            val thresholds = getThresholds();
 
             try {
                 if (now > (last + Constants.HOUR_IN_MS)) {
@@ -148,11 +130,9 @@ public class SensorExpiry extends BaseAlert {
                 } else if (last > now) {
                     Log.d(TAG, "Period reduced to: " + niceTimeScalar(now) + " was " + niceTimeScalar(last));
                     val lastAlerted = alerted.get();
-                    for (val threshold : thresholds) {
-                        if (now <= threshold && threshold < lastAlerted) {
-                            alerted.set(threshold);
-                            return true;
-                        }
+                    if (now <= threshold && threshold < lastAlerted) {
+                        alerted.set(threshold);
+                        return true;
                     }
                 } else {
                     Log.d(TAG, "Now and last identical: " + niceTimeScalar(now));

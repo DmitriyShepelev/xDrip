@@ -4,7 +4,7 @@ apply from: '../common.gradle'
 
 android {
     compileSdkVersion 36
-    lintOptions {
+    lint {
         checkReleaseBuilds false
 //        abortOnError false
     }
@@ -51,8 +51,10 @@ android {
         }
     }
 
-    packagingOptions {
-        exclude 'META-INF/INDEX.LIST'
+    packaging {
+        resources {
+            excludes += ['META-INF/INDEX.LIST']
+        }
     }
 
     compileOptions {
@@ -60,8 +62,9 @@ android {
         targetCompatibility JavaVersion.VERSION_1_8
     }
 
-    dataBinding {
-        enabled = true
+    buildFeatures {
+        dataBinding true
+        buildConfig true
     }
 
     buildTypes {
@@ -112,6 +115,11 @@ allprojects {
 }
 
 dependencies {
+    // Exclude standalone listenablefuture as it duplicates classes in guava
+    configurations.configureEach {
+        exclude group: 'com.google.guava', module: 'listenablefuture'
+    }
+
     implementation fileTree(include: ['*.jar'], dir: 'libs')
     compileOnly 'com.google.android.wearable:wearable:2.5.0'
     implementation 'com.google.android.support:wearable:2.5.0'

@@ -107,7 +107,7 @@ android {
         }
     }
 
-    lintOptions {
+    lint {
         checkReleaseBuilds false
         disable 'MissingTranslation'
         disable 'ExtraTranslation'
@@ -121,27 +121,30 @@ android {
     }
 
 
-    packagingOptions {
-        exclude 'META-INF/DEPENDENCIES'
-        exclude 'META-INF/INDEX.LIST'
-        exclude 'META-INF/NOTICE.md'
-        exclude 'META-INF/LICENSE.md'
-        exclude 'META-INF/LICENSE.txt'
-        exclude 'META-INF/LICENSE'
-        exclude 'META-INF/NOTICE.txt'
-        exclude 'META-INF/NOTICE'
-        exclude 'org/apache/http/version.properties'
-        exclude 'org/apache/http/client/version.properties'
-        //exclude 'META-INF/androidx.core_core.version'
-        exclude 'META-INF/com.android.tools/proguard/coroutines.pro'
-        exclude 'META-INF/ASL2.0'
-        exclude 'META-INF/androidx.interpolator_interpolator.version'
-        exclude 'META-INF/androidx.core_core.version'
-        pickFirst 'org/bouncycastle/x509/CertPathReviewerMessages.properties'
-        pickFirst 'org/bouncycastle/x509/CertPathReviewerMessages_de.properties'
-
-        exclude "**/libsentry*.so" // exclude the ndk libraries we are not utilizing
-
+    packaging {
+        resources {
+            excludes += [
+                'META-INF/DEPENDENCIES',
+                'META-INF/INDEX.LIST',
+                'META-INF/NOTICE.md',
+                'META-INF/LICENSE.md',
+                'META-INF/LICENSE.txt',
+                'META-INF/LICENSE',
+                'META-INF/NOTICE.txt',
+                'META-INF/NOTICE',
+                'org/apache/http/version.properties',
+                'org/apache/http/client/version.properties',
+                'META-INF/com.android.tools/proguard/coroutines.pro',
+                'META-INF/ASL2.0',
+                'META-INF/androidx.interpolator_interpolator.version',
+                'META-INF/androidx.core_core.version',
+                '**/libsentry*.so',
+            ]
+            pickFirsts += [
+                'org/bouncycastle/x509/CertPathReviewerMessages.properties',
+                'org/bouncycastle/x509/CertPathReviewerMessages_de.properties',
+            ]
+        }
     }
 
     compileOptions {
@@ -149,8 +152,13 @@ android {
         targetCompatibility JavaVersion.VERSION_1_8
     }
 
-    dataBinding {
-        enabled = true
+    kotlinOptions {
+        jvmTarget = "1.8"
+    }
+
+    buildFeatures {
+        dataBinding true
+        buildConfig true
     }
 
     buildTypes {
@@ -248,7 +256,7 @@ dependencies {
     implementation(name: 'ns-sdk-full-release', ext: 'aar')
 
     //implementation 'androidx.core:core-ktx:1.9.0'
-    implementation 'org.jetbrains.kotlin:kotlin-stdlib:1.8.22'
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib:1.9.22'
 
     implementation ('androidx.appcompat:appcompat:1.0.0')
     implementation ('com.google.android.material:material:1.1.0')
