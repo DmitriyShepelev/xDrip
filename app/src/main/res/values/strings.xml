@@ -1797,7 +1797,7 @@
     <string name="Dose">Dose</string>
     <string name="choose_type">Choose Type</string>
     <string name="invalid_serial">Invalid serial</string>
-    <string name="set_pen_to_format">Set Pen %s to %s</string>
+    <string name="set_pen_to_format" formatted="false">Set Pen %s to %s</string>
     <string name="pen_contains_which_insulin_type">PEN %s contains which insulin type?</string>
     <string name="allow_do_not_disturb_text">To be able to have the optional ability to alert even when Android Do-Not-Disturb is enabled, please allow xDrip this permission in the system settings on the next page</string>
     <string name="graphical_editor_for_pump_basal">Graphical editor for pump basal profiles</string>
@@ -1904,6 +1904,8 @@
     <string name="summary_sens_expiry_notify">Raise notifications when the sensor gets close to expiry.</string>
     <string name="title_sens_expiry">Sensor Expiry Notifications</string>
     <string name="title_sens_expiry_notify">Enable</string>
+    <string name="title_sensor_expiry_advance_minutes">Advance warning time</string>
+    <string name="summary_sensor_expiry_advance_minutes">Minutes before sensor expiry to receive an additional advance notification (0 to disable). Notification is triggered on screen-on or charge events.</string>
     <string name="close">Close</string>
     <string name="title_advanced_settings_4_Lib2">Advanced settings for Libre 2</string>
     <string name="title_Lib2_show_raw_values">Show raw values in graph</string>

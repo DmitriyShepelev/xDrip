@@ -13,6 +13,7 @@ import com.eveningoutpost.dexdrip.models.Treatments;
 import com.eveningoutpost.dexdrip.models.UserError;
 import com.eveningoutpost.dexdrip.models.UserError.Log;
 import com.eveningoutpost.dexdrip.utilitymodels.Constants;
+import com.eveningoutpost.dexdrip.utilitymodels.Pref;
 import com.eveningoutpost.dexdrip.xdrip;
 
 import lombok.val;
@@ -20,20 +21,13 @@ import lombok.val;
 /**
  * JamOrHam
  *
- * Sensor Expiry alert. Triggers when passing threshold times when user should be able to notice
+ * Sensor Expiry alert. Triggers at a user-configured number of minutes before sensor expiry.
  */
 
 public class SensorExpiry extends BaseAlert {
 
     private static final String TAG = SensorExpiry.class.getSimpleName();
     private static final long NOT_ALERTED = Long.MAX_VALUE;
-    private static final long[] THRESHOLDS = {
-            // need to be in ascending order so first hit is first applicable to avoid multiple triggers
-            Constants.HOUR_IN_MS * 2,
-            Constants.HOUR_IN_MS * 6,
-            Constants.HOUR_IN_MS * 12,
-            Constants.HOUR_IN_MS * 24,
-    };
 
     private static final Persist.Long remaining = new Persist.Long("PREF_SENSOR_EXPIRE_ALERT");
     private static final Persist.Long alerted = new Persist.Long("PREF_SENSOR_EXPIRE_ALERTED");
@@ -54,8 +48,20 @@ public class SensorExpiry extends BaseAlert {
         return true;
     }
 
+    private static long getThresholdMs() {
+        val userMinutes = Pref.getStringToInt("sensor_expiry_advance_minutes", 0);
+        if (userMinutes <= 0) {
+            return 0;
+        }
+        return (long) userMinutes * Constants.MINUTE_IN_MS;
+    }
+
     @Override
     public boolean isMet() {
+        val threshold = getThresholdMs();
+        if (threshold <= 0) {
+            return false;
+        }
         val sd = SensorDays.get();
         if (sd.isValid()) {
             val now = sd.getRemainingSensorPeriodInMs();
@@ -68,11 +74,9 @@ public class SensorExpiry extends BaseAlert {
                 } else if (last > now) {
                     Log.d(TAG, "Period reduced to: " + niceTimeScalar(now) + " was " + niceTimeScalar(last));
                     val lastAlerted = alerted.get();
-                    for (val threshold : THRESHOLDS) {
-                        if (now <= threshold && threshold < lastAlerted) {
-                            alerted.set(threshold);
-                            return true;
-                        }
+                    if (now <= threshold && threshold < lastAlerted) {
+                        alerted.set(threshold);
+                        return true;
                     }
                 } else {
                     Log.d(TAG, "Now and last identical: " + niceTimeScalar(now));
