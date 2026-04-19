@@ -10,9 +10,9 @@ android {
     }
     defaultConfig {
         applicationId "com.eveningoutpost.dexdrip"
-        minSdkVersion 21
+        minSdkVersion 25
         //noinspection ExpiredTargetSdkVersion
-        targetSdkVersion 23
+        targetSdkVersion 28
         versionCode 1
         versionName generateVersionName()
         buildConfigField "int", "buildVersion", generateVersionNumberString()
@@ -85,7 +85,7 @@ android {
             // set minSdkVersion to 21 or higher. When using Android Studio 2.3 or higher,
             // the build automatically avoids legacy multidex when deploying to a device running
             // API level 21 or higher—regardless of what you set as your minSdkVersion.
-            minSdkVersion 21
+            minSdkVersion 25
             versionNameSuffix "-dev"
             buildConfigField "int", "buildVersion", "2021010100"
             buildConfigField "String", "buildUUID", "\"0f79a60a-5616-99be-8eb1-a430edcfd9fe\""
@@ -124,6 +124,7 @@ dependencies {
     compileOnly 'com.google.android.wearable:wearable:2.5.0'
     implementation 'com.google.android.support:wearable:2.5.0'
     implementation 'androidx.appcompat:appcompat:1.0.0'
+    implementation 'androidx.wear.tiles:tiles:1.1.0'
     // FIX upgrade to play-services-wearable:17.0.0 requires upgrade to AndroidX libraries, https://developers.google.com/android/guides/releases#june_17_2019
     implementation 'com.google.android.gms:play-services-wearable:10.2.1'
     implementation 'com.squareup.wire:wire-runtime:2.2.0'

@@ -41,6 +41,7 @@ import com.eveningoutpost.dexdrip.models.TransmitterData;
 import com.eveningoutpost.dexdrip.models.Treatments;
 import com.eveningoutpost.dexdrip.models.UserError;
 import com.eveningoutpost.dexdrip.models.UserError.Log;
+import com.eveningoutpost.dexdrip.services.BgTileService;
 import com.eveningoutpost.dexdrip.services.CustomComplicationProviderService;
 import com.eveningoutpost.dexdrip.services.DexCollectionService;
 import com.eveningoutpost.dexdrip.services.G5CollectionService;
@@ -1092,6 +1093,7 @@ public class ListenerService extends WearableListenerService implements GoogleAp
                         String externalStatusString = dataMap.getString("externalStatusString");
                         PersistentStore.setString("remote-status-string",externalStatusString);
                         CustomComplicationProviderService.refresh();
+                        BgTileService.refresh();
                     }
                 } else if (path.equals(WEARABLE_TOAST_LOCAL_NOTIFICATON)) {
                     dataMap = DataMapItem.fromDataItem(event.getDataItem()).getDataMap();
@@ -1244,19 +1246,35 @@ public class ListenerService extends WearableListenerService implements GoogleAp
                 } else if (path.equals(WEARABLE_ALERTTYPE_DATA_PATH)) {//KS
                     dataMap = DataMapItem.fromDataItem(event.getDataItem()).getDataMap();
                     Log.d(TAG, "onDataChanged path=" + path + " DataMap=" + dataMap);
-                    syncAlertTypeData(dataMap, getApplicationContext());
+                    try {
+                        syncAlertTypeData(dataMap, getApplicationContext());
+                    } catch (SecurityException e) {
+                        Log.w(TAG, "syncAlertTypeData SecurityException: " + e.getMessage());
+                    }
                 } else if (path.equals(WEARABLE_TREATMENTS_DATA_PATH)) {//KS
                     dataMap = DataMapItem.fromDataItem(event.getDataItem()).getDataMap();
                     Log.d(TAG, "onDataChanged path=" + path + " DataMap=" + dataMap);
-                    syncTreatmentsData(dataMap, getApplicationContext());
+                    try {
+                        syncTreatmentsData(dataMap, getApplicationContext());
+                    } catch (SecurityException e) {
+                        Log.w(TAG, "syncTreatmentsData SecurityException: " + e.getMessage());
+                    }
                 } else if (path.equals(WEARABLE_BLOODTEST_DATA_PATH)) {//KS
                     dataMap = DataMapItem.fromDataItem(event.getDataItem()).getDataMap();
                     Log.d(TAG, "onDataChanged path=" + path + " DataMap=" + dataMap);
-                    syncBloodTestData(dataMap, getApplicationContext());
+                    try {
+                        syncBloodTestData(dataMap, getApplicationContext());
+                    } catch (SecurityException e) {
+                        Log.w(TAG, "syncBloodTestData SecurityException: " + e.getMessage());
+                    }
                 } else if (path.equals(WEARABLE_CALIBRATION_DATA_PATH)) {//KS
                     dataMap = DataMapItem.fromDataItem(event.getDataItem()).getDataMap();
                     Log.d(TAG, "onDataChanged path=" + path + " DataMap=" + dataMap);
-                    syncCalibrationData(dataMap, getApplicationContext());
+                    try {
+                        syncCalibrationData(dataMap, getApplicationContext());
+                    } catch (SecurityException e) {
+                        Log.w(TAG, "syncCalibrationData SecurityException: " + e.getMessage());
+                    }
                 } else if (path.equals(WEARABLE_BG_DATA_PATH)) {//KS
                     dataMap = DataMapItem.fromDataItem(event.getDataItem()).getDataMap();
                     Log.d(TAG, "onDataChanged path=" + path + " DataMap=" + dataMap);
@@ -1264,7 +1282,11 @@ public class ListenerService extends WearableListenerService implements GoogleAp
                 } else if (path.equals(WEARABLE_PREF_DATA_PATH)) {//KS
                     dataMap = DataMapItem.fromDataItem(event.getDataItem()).getDataMap();
                     Log.d(TAG, "onDataChanged path=" + path + " DataMap=" + dataMap);
-                    syncPrefData(dataMap);
+                    try {
+                        syncPrefData(dataMap);
+                    } catch (SecurityException e) {
+                        Log.w(TAG, "syncPrefData SecurityException: " + e.getMessage());
+                    }
                 } else if (path.equals(WEARABLE_G5_QUEUE_PATH)) {
                     // TODO clean up other duplication in conditionals above
                     receiveG5QueueData(dataMap);
@@ -2443,6 +2465,7 @@ public class ListenerService extends WearableListenerService implements GoogleAp
             Log.d(TAG, "syncBGData BG data has changed, refresh watchface, phone battery=" + battery );
             resendData(getApplicationContext(), battery);
             CustomComplicationProviderService.refresh();
+            BgTileService.refresh();
         }
         else
             Log.d(TAG, "syncBGData BG data has NOT changed, do not refresh watchface, phone battery=" + battery );
