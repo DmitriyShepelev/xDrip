@@ -24,11 +24,8 @@ jobs:
         with:
           validate-wrappers: false
 
-      - name: Build APKs
-        run: ./gradlew assembleProdRelease
-
-      - name: Run app unit tests
-        run: ./gradlew :app:testProdReleaseUnitTest
+      - name: Build and run unit tests
+        run: ./gradlew assembleProdRelease testProdReleaseUnitTest
 
       - name: Verify APK output
         run: bash ./etc/CheckBuild/check-release.sh
