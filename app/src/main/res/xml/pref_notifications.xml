@@ -413,6 +413,13 @@
                         android:switchTextOff="@string/short_off_text_for_switches"
                         android:switchTextOn="@string/short_on_text_for_switches"
                         android:title="@string/title_sens_expiry_notify" />
+                    <EditTextPreference
+                        android:defaultValue="0"
+                        android:dependency="alert_raise_for_sensor_expiry"
+                        android:inputType="number"
+                        android:key="sensor_expiry_advance_minutes"
+                        android:summary="@string/summary_sensor_expiry_advance_minutes"
+                        android:title="@string/title_sensor_expiry_advance_minutes" />
                 </PreferenceScreen>
             </PreferenceScreen>
         </PreferenceCategory>
