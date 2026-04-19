@@ -8,7 +8,8 @@ repositories {
 }
 
 android {
-    compileSdkVersion 34
+    namespace 'jamorham.libkeks'
+    compileSdk 34
 
     defaultConfig {
         minSdkVersion 21
@@ -49,11 +50,11 @@ dependencies {
     // don't update as mismatches with powermock
 
     // you will want to install the android studio lombok plugin
-    compileOnly 'org.projectlombok:lombok:1.18.24' //
-    annotationProcessor "org.projectlombok:lombok:1.18.24"
+    compileOnly 'org.projectlombok:lombok:1.18.30' //
+    annotationProcessor "org.projectlombok:lombok:1.18.30"
     // use lombok in unit tests
-    testCompileOnly 'org.projectlombok:lombok:1.18.24'
-    testAnnotationProcessor 'org.projectlombok:lombok:1.18.24'
+    testCompileOnly 'org.projectlombok:lombok:1.18.30'
+    testAnnotationProcessor 'org.projectlombok:lombok:1.18.30'
     testImplementation "com.google.truth:truth:1.1.3"
 
 }
