@@ -52,6 +52,11 @@
         <meta-data
             android:name="AA_DB_NAME"
             android:value="DexDrip.db" />
+
+        <provider
+            android:name="com.activeandroid.content.ContentProvider"
+            android:authorities="${applicationId}"
+            android:exported="false" />
         <meta-data
             android:name="AA_DB_VERSION"
             android:value="41" />
@@ -213,6 +218,18 @@
             <meta-data
                 android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS"
                 android:value="60" />
+        </service>
+        <service
+            android:name=".services.BgTileService"
+            android:label="xDrip BG"
+            android:exported="true"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter>
+                <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
+            </intent-filter>
+            <meta-data
+                android:name="androidx.wear.tiles.PREVIEW"
+                android:resource="@drawable/ic_watch_white" />
         </service>
         <service android:name=".services.HeartRateService" />
         <service
