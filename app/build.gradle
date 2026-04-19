@@ -99,11 +99,10 @@ android {
         unitTests {
             includeAndroidResources = true
             returnDefaultValues = true
-
         }
         unitTests.all {
             jvmArgs '-noverify', '--add-opens=java.base/java.util=ALL-UNNAMED'
-
+            jvmArgs '--add-opens=java.base/java.lang.reflect=ALL-UNNAMED'
         }
     }
 
