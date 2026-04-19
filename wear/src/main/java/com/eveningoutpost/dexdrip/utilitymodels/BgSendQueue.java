@@ -24,6 +24,7 @@ import com.eveningoutpost.dexdrip.models.HeartRate;
 import com.eveningoutpost.dexdrip.models.JoH;
 import com.eveningoutpost.dexdrip.models.PebbleMovement;
 import com.eveningoutpost.dexdrip.models.UserError.Log;
+import com.eveningoutpost.dexdrip.services.BgTileService;
 import com.eveningoutpost.dexdrip.services.CustomComplicationProviderService;
 import com.eveningoutpost.dexdrip.stats.StatsResult;
 import com.eveningoutpost.dexdrip.xdrip;
@@ -126,6 +127,7 @@ public class BgSendQueue extends Model {
 
             Notifications.start();
             CustomComplicationProviderService.refresh();
+            BgTileService.refresh();
 
             if (!is_follower) addToQueue(bgReading, operation_type);
 
