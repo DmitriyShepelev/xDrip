@@ -1,5 +1,6 @@
 package com.eveningoutpost.dexdrip;
 
+import com.eveningoutpost.dexdrip.alert.Poller;
 import com.eveningoutpost.dexdrip.models.BgReading;
 import com.eveningoutpost.dexdrip.models.JoH;
 import com.eveningoutpost.dexdrip.models.LibreBlock;
@@ -50,6 +51,7 @@ public class NewDataObserver {
     // when we receive new glucose reading we want to propagate
     public static void newBgReading(BgReading bgReading, boolean is_follower) {
 
+        Poller.reading();
         sendToPebble();
         sendToWear();
         sendToAmazfit();
@@ -179,10 +181,14 @@ public class NewDataObserver {
     private static void uploadToShare(BgReading bgReading, boolean is_follower) {
         if ((!is_follower) && (Pref.getBooleanDefaultFalse("share_upload"))) {
             if (JoH.ratelimit("sending-to-share-upload", 10)) {
-                UserError.Log.d("ShareRest", "About to call ShareRest!!");
-                String receiverSn = Pref.getString("share_key", "SM00000000").toUpperCase();
-                BgUploader bgUploader = new BgUploader(xdrip.getAppContext());
-                bgUploader.upload(new ShareUploadPayload(receiverSn, bgReading));
+                try {
+                    UserError.Log.d("ShareRest", "About to call ShareRest!!");
+                    String receiverSn = Pref.getString("share_key", "SM00000000").toUpperCase();
+                    BgUploader bgUploader = new BgUploader(xdrip.getAppContext());
+                    bgUploader.upload(new ShareUploadPayload(receiverSn, bgReading));
+                } catch (Exception e) {
+                    UserError.Log.e("ShareRest", "Error uploading to share", e);
+                }
             }
         }
     }
