@@ -248,7 +248,7 @@ public class WatchUpdaterService extends WearableListenerService implements
             if (Ob1G5CollectionService.usingNativeMode()) {
                 final String ob1QueueJson = Ob1G5StateMachine.extractQueueJson();
                 if (ob1QueueJson != null) {
-                    xdrip.getAppContext().startService(new Intent(xdrip.getAppContext(), WatchUpdaterService.class).setAction(WatchUpdaterService.ACTION_SEND_G5_QUEUE).putExtra("queueData", ob1QueueJson));
+                    Home.startServiceCompat(xdrip.getAppContext(), new Intent(xdrip.getAppContext(), WatchUpdaterService.class).setAction(WatchUpdaterService.ACTION_SEND_G5_QUEUE).putExtra("queueData", ob1QueueJson));
                 }
             }
         }
@@ -905,7 +905,7 @@ public class WatchUpdaterService extends WearableListenerService implements
 
     public static void startServiceAndResendData(long since) {
         UserError.Log.d(TAG, "Requesting to resend data");
-        xdrip.getAppContext().startService(new Intent(xdrip.getAppContext(), WatchUpdaterService.class).setAction(WatchUpdaterService.ACTION_RESEND).putExtra("resend-since", since));
+        Home.startServiceCompat(xdrip.getAppContext(), new Intent(xdrip.getAppContext(), WatchUpdaterService.class).setAction(WatchUpdaterService.ACTION_RESEND).putExtra("resend-since", since));
     }
 
     public static void startServiceAndResendDataIfNeeded(final long since) {

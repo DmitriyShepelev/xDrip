@@ -2239,11 +2239,23 @@ public class Home extends ActivityWithMenu implements ActivityCompat.OnRequestPe
                 Pref.getBooleanDefaultFalse("enable_wearG5");
     }
 
+    public static void startServiceCompat(Context context, Intent intent) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent);
+            } else {
+                context.startService(intent);
+            }
+        } catch (RuntimeException e) {
+            Log.e("Home", "Cannot start service from background", e);
+        }
+    }
+
     public static void startWatchUpdaterService(Context context, String action, String logTag) {
         final boolean wear_integration = Pref.getBoolean("wear_sync", false);
         if (wear_integration) {
             Log.d(logTag, "start WatchUpdaterService with " + action);
-            context.startService(new Intent(context, WatchUpdaterService.class).setAction(action));
+            startServiceCompat(context, new Intent(context, WatchUpdaterService.class).setAction(action));
         }
     }
 
@@ -2251,7 +2263,7 @@ public class Home extends ActivityWithMenu implements ActivityCompat.OnRequestPe
         final boolean wear_integration = Pref.getBoolean("wear_sync", false);
         if (wear_integration) {
             Log.d(logTag, "start WatchUpdaterService with " + action);
-            context.startService(new Intent(context, WatchUpdaterService.class).setAction(action).putExtra(key, value));
+            startServiceCompat(context, new Intent(context, WatchUpdaterService.class).setAction(action).putExtra(key, value));
         }
     }
 
@@ -2259,7 +2271,7 @@ public class Home extends ActivityWithMenu implements ActivityCompat.OnRequestPe
         final boolean wear_integration = Pref.getBoolean("wear_sync", false);
         if (wear_integration) {
             Log.d(logTag, "start WatchUpdaterService with " + action);
-            context.startService(new Intent(context, WatchUpdaterService.class).setAction(action).putExtra(key, value));
+            startServiceCompat(context, new Intent(context, WatchUpdaterService.class).setAction(action).putExtra(key, value));
         }
     }
 
