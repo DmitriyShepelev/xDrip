@@ -27,6 +27,8 @@ jobs:
 
       - name: Build release APKs
         run: ./gradlew assembleProdRelease
+        env:
+          GRADLE_OPTS: "-Djavax.xml.parsers.SAXParserFactory=com.sun.org.apache.xerces.internal.jaxp.SAXParserFactoryImpl"
 
       - name: Generate release tag
         id: tag
