@@ -161,3 +161,26 @@
 # Gson TypeToken - keep full class hierarchy and generic signatures
 -keep class com.google.gson.reflect.TypeToken { *; }
 -keep class * extends com.google.gson.reflect.TypeToken { *; }
+
+# Retrofit service interfaces are consumed only via dynamic Proxy
+# (retrofit.create(MyService.class) / retrofit2.create(MyService.class)),
+# so R8 cannot see any static implementer and is free to shrink, merge,
+# or otherwise transform them. When that happens the Proxy returned by
+# retrofit.create(...) no longer passes the implicit (MyService) checkcast
+# at the assignment site, throwing ClassCastException from <init> and
+# silently disabling the feature (e.g. Dexcom Share publisher upload via
+# ShareRest, Nightscout REST upload/follow, sharefollow download, WebDeposit).
+# Keep any interface that declares at least one Retrofit HTTP-annotated
+# method, for both the legacy `retrofit` (2.0.0-beta2) and `retrofit2` packages.
+-keep,allowobfuscation interface * {
+    @retrofit.http.* <methods>;
+}
+-keep,allowobfuscation interface * {
+    @retrofit2.http.* <methods>;
+}
+
+# Dexcom Share publisher (upload) service and its request/response DTOs.
+# Explicit safety net in case the generic Retrofit rule above is altered later.
+-keep interface com.eveningoutpost.dexdrip.sharemodels.DexcomShare { *; }
+-keep class com.eveningoutpost.dexdrip.sharemodels.models.** { *; }
+-keep class com.eveningoutpost.dexdrip.sharemodels.useragentinfo.** { *; }
