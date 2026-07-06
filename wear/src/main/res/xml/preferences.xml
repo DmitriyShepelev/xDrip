@@ -74,6 +74,20 @@
         <CheckBoxPreference
             android:defaultValue="false"
             android:dependency="bg_notifications"
+            android:key="custom_notification_snooze_enabled"
+            android:summary="@string/pref_summary_custom_notification_snooze"
+            android:title="@string/pref_custom_notification_snooze" />
+        <ListPreference
+            android:defaultValue="30"
+            android:dependency="custom_notification_snooze_enabled"
+            android:entries="@array/notification_snooze_minutes"
+            android:entryValues="@array/notification_snooze_minute_values"
+            android:key="custom_notification_snooze_minutes"
+            android:summary="@string/pref_summary_notification_snooze_minutes"
+            android:title="@string/pref_notification_snooze_minutes" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:dependency="bg_notifications"
             android:key="alert_use_sounds"
             android:summary="@string/sumary_alert_use_sounds"
             android:title="@string/title_alert_use_sounds" />
