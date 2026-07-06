@@ -3,10 +3,11 @@ package com.eveningoutpost.dexdrip.alert;
 import static com.eveningoutpost.dexdrip.models.JoH.cancelNotification;
 import static com.eveningoutpost.dexdrip.models.JoH.msSince;
 import static com.eveningoutpost.dexdrip.models.JoH.niceTimeScalar;
-import static com.eveningoutpost.dexdrip.models.JoH.showNotification;
+import static com.eveningoutpost.dexdrip.models.JoH.showNotificationBypassingDnd;
 import static com.eveningoutpost.dexdrip.models.JoH.tsl;
 import static com.eveningoutpost.dexdrip.utilitymodels.Constants.SENSORY_EXPIRY_NOTIFICATION_ID;
 import static com.eveningoutpost.dexdrip.utilitymodels.NotificationChannels.SENSOR_EXPIRY_CHANNEL;
+import static com.eveningoutpost.dexdrip.utilitymodels.NotificationChannels.ensureSensorExpiryChannel;
 
 import com.eveningoutpost.dexdrip.Home;
 import com.eveningoutpost.dexdrip.R;
@@ -60,7 +61,8 @@ public class SensorExpiry extends BaseAlert {
     private static void showExpiryNotification(final String message) {
         val notificationId = SENSORY_EXPIRY_NOTIFICATION_ID;
         cancelNotification(notificationId);
-        showNotification(xdrip.gs(R.string.sensor_expiring), message, null, notificationId, SENSOR_EXPIRY_CHANNEL, true, true, null, null, null, true);
+        ensureSensorExpiryChannel();
+        showNotificationBypassingDnd(xdrip.gs(R.string.sensor_expiring), message, null, notificationId, SENSOR_EXPIRY_CHANNEL, null, null);
     }
 
     /**

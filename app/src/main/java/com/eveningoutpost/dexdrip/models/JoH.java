@@ -33,6 +33,7 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Point;
 import android.media.AudioManager;
+import android.media.AudioAttributes;
 import android.media.MediaPlayer;
 import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
@@ -1692,6 +1693,32 @@ public class JoH {
                 // ignore
             }
         }
+    }
+
+    // Posts a notification directly to a dedicated, pre-created channel using alarm-stream
+    // audio attributes so it stays audible when Do Not Disturb is enabled. Unlike
+    // showNotification(), this deliberately bypasses XdripNotificationCompat (which strips or
+    // replaces the channel id) so the supplied channel - and its Do Not Disturb bypass
+    // configuration - is actually applied.
+    public static void showNotificationBypassingDnd(String title, String content, PendingIntent intent, int notificationId, String channelId, Uri sound_uri, String bigmsg) {
+        final NotificationCompat.Builder mBuilder = notificationBuilder(title, content, intent, channelId);
+        mBuilder.setVibrate(new long[]{0, 1000, 300, 1000, 300, 1000});
+        mBuilder.setLights(0xff00ff00, 300, 1000);
+        mBuilder.setPriority(NotificationCompat.PRIORITY_MAX);
+        mBuilder.setCategory(NotificationCompat.CATEGORY_ALARM);
+
+        Uri soundUri = (sound_uri != null) ? sound_uri : RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+        if (soundUri == null) soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+        // Play on the alarm stream (USAGE_ALARM) so pre-Oreo devices bypass Do Not Disturb;
+        // on Oreo+ the channel's audio attributes govern this instead.
+        mBuilder.setSound(soundUri, AudioAttributes.USAGE_ALARM);
+
+        if (bigmsg != null) {
+            mBuilder.setStyle(new NotificationCompat.BigTextStyle().bigText(bigmsg));
+        }
+
+        final NotificationManager mNotifyMgr = (NotificationManager) xdrip.getAppContext().getSystemService(Context.NOTIFICATION_SERVICE);
+        mNotifyMgr.notify(notificationId, mBuilder.build());
     }
 
     private static NotificationCompat.Builder notificationBuilder(String title, String content, PendingIntent intent, String channelId) {
