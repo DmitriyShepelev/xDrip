@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Resource overrides for the "variant4" product flavor. These give the second
+    installable copy of xDrip+ a distinct display name and a self-referencing package
+    name (jamorham's xDrip+ variant scheme) so it can coexist with the main app on the
+    same device. Every other string is inherited from the main source set (see
+    res/values/internal.xml).
+-->
+<resources>
+    <string name="app_name" translatable="false">xDrip+ 2</string>
+    <string name="app_name_launcher" translatable="false">xDrip+ 2</string>
+    <string name="local_target_package" translatable="false">jamorham.xdrip.plus.variant4</string>
+</resources>
