@@ -4,6 +4,7 @@ import android.app.IntentService;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.preference.PreferenceManager;
+
 import com.eveningoutpost.dexdrip.models.UserError.Log;
 
 import com.eveningoutpost.dexdrip.SnoozeActivity;
@@ -27,14 +28,14 @@ public class SnoozeOnNotificationDismissService extends IntentService {
 
     @Override
     protected void onHandleIntent(Intent intent) {
-        final String alertType = (intent != null) ? intent.getStringExtra("alertType") : "null intent"; // Replace by constant
+        final String alertType = (intent != null) ? intent.getStringExtra(AlertPlayer.EXTRA_ALERT_TYPE) : "null intent"; // Replace by constant
         Log.e(TAG, "SnoozeOnNotificationDismissService called source = " + alertType);
-        if(alertType.equals("bg_alerts")  ) {
-            snoozeBgAlert();
+        if(AlertPlayer.BG_ALERTS.equals(alertType)  ) {
+            snoozeBgAlert(intent);
             return;
         }
-        if(alertType.equals("bg_unclear_readings_alert") || 
-           alertType.equals("bg_missed_alerts")) {
+        if("bg_unclear_readings_alert".equals(alertType) ||
+           "bg_missed_alerts".equals(alertType)) {
             SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(getApplicationContext());
             boolean enableAlertsReraise = prefs.getBoolean(alertType + "_enable_alerts_reraise", false);
             if(enableAlertsReraise) {
@@ -44,8 +45,8 @@ public class SnoozeOnNotificationDismissService extends IntentService {
             return;
         }
         
-        if(alertType.equals("bg_predict_alert") ||
-                alertType.equals("persistent_high_alert")) {
+        if("bg_predict_alert".equals(alertType) ||
+                "persistent_high_alert".equals(alertType)) {
             Log.wtf(TAG, "SnoozeOnNotificationDismissService called for unsupported type!!! source = " + alertType);
             
         }
@@ -53,19 +54,30 @@ public class SnoozeOnNotificationDismissService extends IntentService {
         Log.e(TAG, "SnoozeOnNotificationDismissService called for unknown source = " + alertType);
     }
     
-    private void snoozeBgAlert() {
+    private void snoozeBgAlert(Intent intent) {
         AlertType activeBgAlert = ActiveBgAlert.alertTypegetOnly();
 
-        int snooze = 30;
-        if(activeBgAlert != null) {
-            if(activeBgAlert.default_snooze != 0) {
-                snooze = activeBgAlert.default_snooze;
-            } else {
-                snooze = SnoozeActivity.getDefaultSnooze(activeBgAlert.above);
-            }
+        int snooze = getDefaultSnooze(activeBgAlert);
+        if (intent != null && intent.hasExtra(AlertPlayer.EXTRA_SNOOZE_MINUTES)) {
+            snooze = intent.getIntExtra(AlertPlayer.EXTRA_SNOOZE_MINUTES, AlertPlayer.DEFAULT_CUSTOM_NOTIFICATION_SNOOZE_MINUTES);
         }
+        if (snooze == AlertPlayer.DEFAULT_ALERT_SNOOZE_MINUTES) {
+            snooze = getDefaultSnooze(activeBgAlert);
+        }
+        snooze = Math.max(AlertPlayer.MIN_CUSTOM_NOTIFICATION_SNOOZE_MINUTES, snooze);
 
         AlertPlayer.getPlayer().Snooze(getApplicationContext(), snooze);
+    }
+
+    private int getDefaultSnooze(AlertType activeBgAlert) {
+        if(activeBgAlert != null) {
+            if(activeBgAlert.default_snooze != 0) {
+                return activeBgAlert.default_snooze;
+            } else {
+                return SnoozeActivity.getDefaultSnooze(activeBgAlert.above);
+            }
+        }
+        return AlertPlayer.DEFAULT_CUSTOM_NOTIFICATION_SNOOZE_MINUTES;
     }
     
     private void snoozeOtherAlert(String alertType) {//KS TODO not implemented

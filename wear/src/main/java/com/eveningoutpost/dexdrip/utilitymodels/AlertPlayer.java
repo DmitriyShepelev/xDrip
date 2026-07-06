@@ -102,6 +102,15 @@ public class AlertPlayer {
     private static volatile AlertPlayer singletone;
 
     private final static String TAG = AlertPlayer.class.getSimpleName();
+    public static final String EXTRA_ALERT_TYPE = "alertType";
+    public static final String EXTRA_SNOOZE_MINUTES = "snoozeMinutes";
+    public static final String BG_ALERTS = "bg_alerts";
+    public static final String CUSTOM_NOTIFICATION_SNOOZE_ENABLED = "custom_notification_snooze_enabled";
+    public static final String CUSTOM_NOTIFICATION_SNOOZE_MINUTES = "custom_notification_snooze_minutes";
+    public static final int DEFAULT_ALERT_SNOOZE_MINUTES = -1;
+    public static final int DEFAULT_CUSTOM_NOTIFICATION_SNOOZE_MINUTES = 30;
+    public static final int MIN_CUSTOM_NOTIFICATION_SNOOZE_MINUTES = 5;
+    public static final int MAX_CUSTOM_NOTIFICATION_SNOOZE_MINUTES = 120;
     private volatile MediaPlayer mediaPlayer = null;
     private int volumeBeforeAlert = -1;
     private int volumeForThisAlert = -1;
@@ -397,8 +406,29 @@ public class AlertPlayer {
     }
     private PendingIntent snoozeIntent(Context ctx){
         Intent intent = new Intent(ctx, SnoozeOnNotificationDismissService.class);
-        intent.putExtra("alertType", "bg_alerts");
+        intent.putExtra(EXTRA_ALERT_TYPE, BG_ALERTS);
         return PendingIntent.getService(ctx, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    private PendingIntent notificationSnoozeIntent(Context ctx, int minutes, int requestCode) {
+        Intent intent = new Intent(ctx, SnoozeOnNotificationDismissService.class);
+        intent.putExtra(EXTRA_ALERT_TYPE, BG_ALERTS);
+        intent.putExtra(EXTRA_SNOOZE_MINUTES, minutes);
+        return PendingIntent.getService(ctx, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    public static int getCustomNotificationSnoozeMinutes() {
+        int minutes = Pref.getStringToInt(CUSTOM_NOTIFICATION_SNOOZE_MINUTES, DEFAULT_CUSTOM_NOTIFICATION_SNOOZE_MINUTES);
+        minutes = Math.max(MIN_CUSTOM_NOTIFICATION_SNOOZE_MINUTES, Math.min(MAX_CUSTOM_NOTIFICATION_SNOOZE_MINUTES, minutes));
+        return ((minutes + 2) / 5) * 5;
+    }
+
+    private void addCustomSnoozeAction(Context ctx, NotificationCompat.Builder builder) {
+        if (!Pref.getBooleanDefaultFalse(CUSTOM_NOTIFICATION_SNOOZE_ENABLED)) return;
+
+        final int minutes = getCustomNotificationSnoozeMinutes();
+        builder.addAction(R.drawable.ic_launcher, ctx.getString(R.string.snooze_default), notificationSnoozeIntent(ctx, DEFAULT_ALERT_SNOOZE_MINUTES, 1));
+        builder.addAction(R.drawable.ic_launcher, ctx.getString(R.string.snooze) + " " + minutes + "m", notificationSnoozeIntent(ctx, minutes, 2));
     }
 
     static private int getAlertProfile(Context ctx){
@@ -454,6 +484,7 @@ public class AlertPlayer {
                 .setContentIntent(notificationIntent(ctx, intent))
                 .setLocalOnly(localOnly)//KS
                 .setDeleteIntent(snoozeIntent(ctx));
+        addCustomSnoozeAction(ctx, builder);
         builder.setVibrate(Notifications.vibratePattern);
         Log.ueh("Alerting",content);
         NotificationManager mNotifyMgr = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -500,6 +531,7 @@ public class AlertPlayer {
             .setContentIntent(notificationIntent(ctx, intent))
             .setLocalOnly(localOnly)//KS
             .setDeleteIntent(snoozeIntent(ctx));
+        addCustomSnoozeAction(ctx, builder);
 
         if (profile != ALERT_PROFILE_VIBRATE_ONLY && profile != ALERT_PROFILE_SILENT) {
             if (timeFromStartPlaying >= MAX_VIBRATING) {
