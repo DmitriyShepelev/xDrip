@@ -67,6 +67,22 @@ android {
         buildConfig true
     }
 
+    signingConfigs {
+        // Optional signing for the installable variant. Populated only when a keystore is
+        // supplied via env vars (the DEBUG_KEYSTORE_BASE64 secret is decoded in CI), so
+        // local builds and contributors without the key are unaffected. Kept in sync with
+        // the app module so the embedded wear APK is signed with the same key.
+        variantSigning {
+            def ksPath = System.getenv("VARIANT_KEYSTORE_FILE")
+            if (ksPath != null && !ksPath.isEmpty() && file(ksPath).exists() && file(ksPath).length() > 0) {
+                storeFile file(ksPath)
+                storePassword System.getenv("VARIANT_KEYSTORE_PASSWORD") ?: "android"
+                keyAlias System.getenv("VARIANT_KEY_ALIAS") ?: "androiddebugkey"
+                keyPassword System.getenv("VARIANT_KEY_PASSWORD") ?: "android"
+            }
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled true
@@ -98,6 +114,19 @@ android {
             // your app, you can leave this block empty and Gradle uses configurations in
             // the defaultConfig block instead. You still need to create this flavor.
             // Otherwise, all variants use the "dev" flavor configurations.
+        }
+
+        // Mirrors the app module's variant4 flavor. The matching flavor name and
+        // applicationId keep the Wear app's applicationId in sync with the variant4
+        // phone app so they install alongside the main app and pair correctly.
+        variant4 {
+            applicationId "jamorham.xdrip.plus.variant4"
+            // Sign the variant when a keystore is supplied (CI decodes the
+            // DEBUG_KEYSTORE_BASE64 secret) so the wear APK matches the app's signature.
+            def ksPath = System.getenv("VARIANT_KEYSTORE_FILE")
+            if (ksPath != null && !ksPath.isEmpty() && file(ksPath).exists() && file(ksPath).length() > 0) {
+                signingConfig signingConfigs.variantSigning
+            }
         }
     }
     namespace 'com.eveningoutpost.dexdrip'
