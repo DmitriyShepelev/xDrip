@@ -7,6 +7,8 @@ import android.app.NotificationChannelGroup;
 import android.app.NotificationManager;
 import android.content.Context;
 import android.media.AudioAttributes;
+import android.media.RingtoneManager;
+import android.net.Uri;
 
 
 import androidx.core.app.NotificationCompat;
@@ -48,7 +50,11 @@ public class NotificationChannels {
     public static final String BG_PERSISTENT_HIGH_CHANNEL = "bgPersistentHighChannel";
     public static final String CALIBRATION_CHANNEL = "calibrationChannel";
     public static final String ONGOING_CHANNEL = "ongoingChannel";
-    public static final String SENSOR_EXPIRY_CHANNEL = "sensorExpiryChannel";
+    public static final String SENSOR_EXPIRY_CHANNEL = "sensorExpiryAlertChannel";
+    // Legacy id used a notification-stream sound and got silenced by Do Not Disturb.
+    // A new id is required because a channel's sound/importance/DND settings are locked
+    // once created, so we cannot reconfigure the old channel in place.
+    private static final String SENSOR_EXPIRY_CHANNEL_LEGACY = "sensorExpiryChannel";
 
     // get a localized string for each channel / group name
     public static String getString(String id) {
@@ -168,6 +174,24 @@ public class NotificationChannels {
     public static void ensureSensorExpiryChannel() {
         try {
             if (android.os.Build.VERSION.SDK_INT >= 26) {
+                // Remove the legacy channel which played on the notification stream and
+                // was therefore silenced while Do Not Disturb was enabled.
+                try {
+                    getNotifManager().deleteNotificationChannel(SENSOR_EXPIRY_CHANNEL_LEGACY);
+                } catch (Exception e) {
+                    // ignore - legacy channel may not exist
+                }
+
+                Uri sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+                if (sound == null) sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+
+                // Route the channel sound through the alarm stream so it stays audible
+                // when Do Not Disturb is enabled (Do Not Disturb permits alarms by default).
+                final AudioAttributes alarmAudio = new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build();
+
                 final NotificationChannel channel = new NotificationChannel(
                         SENSOR_EXPIRY_CHANNEL,
                         "Sensor Expiry",
@@ -175,6 +199,14 @@ public class NotificationChannels {
                 channel.setDescription("Sensor expiry alerts");
                 channel.enableVibration(true);
                 channel.setVibrationPattern(new long[]{0, 1000, 300, 1000, 300, 1000});
+                channel.setSound(sound, alarmAudio);
+                // Do Not Disturb bypass (for total-silence mode) only takes effect when the
+                // app has Notification Policy Access; without it the system silently ignores
+                // the request, so only set it when granted. The USAGE_ALARM sound above
+                // already keeps the alert audible under standard (priority-only) DND.
+                if (getNotifManager().isNotificationPolicyAccessGranted()) {
+                    channel.setBypassDnd(true);
+                }
                 getNotifManager().createNotificationChannel(channel);
             }
         } catch (Exception e) {

@@ -2,10 +2,11 @@ package com.eveningoutpost.dexdrip.alert;
 
 import static com.eveningoutpost.dexdrip.models.JoH.cancelNotification;
 import static com.eveningoutpost.dexdrip.models.JoH.niceTimeScalar;
-import static com.eveningoutpost.dexdrip.models.JoH.showNotification;
+import static com.eveningoutpost.dexdrip.models.JoH.showNotificationBypassingDnd;
 import static com.eveningoutpost.dexdrip.models.JoH.tsl;
 import static com.eveningoutpost.dexdrip.utilitymodels.Constants.SENSORY_EXPIRY_NOTIFICATION_ID;
 import static com.eveningoutpost.dexdrip.utilitymodels.NotificationChannels.SENSOR_EXPIRY_CHANNEL;
+import static com.eveningoutpost.dexdrip.utilitymodels.NotificationChannels.ensureSensorExpiryChannel;
 
 import com.eveningoutpost.dexdrip.R;
 import com.eveningoutpost.dexdrip.g5model.SensorDays;
@@ -46,7 +47,8 @@ public class SensorExpiry extends BaseAlert {
         val timeStr = new java.text.SimpleDateFormat("EEE h:mm a", java.util.Locale.getDefault()).format(expiryTime);
         val expireMsg = xdrip.gs(R.string.sensor_will_expire_on, timeStr);
 
-        showNotification(xdrip.gs(R.string.sensor_expiring), expireMsg, null, notificationId, SENSOR_EXPIRY_CHANNEL, true, true, null, null, null, true);
+        ensureSensorExpiryChannel();
+        showNotificationBypassingDnd(xdrip.gs(R.string.sensor_expiring), expireMsg, null, notificationId, SENSOR_EXPIRY_CHANNEL, null, null);
         Treatments.create_note("Warning: " + expireMsg, tsl());
         UserError.Log.uel(TAG, "Sensor will expire soon");
         return true;
