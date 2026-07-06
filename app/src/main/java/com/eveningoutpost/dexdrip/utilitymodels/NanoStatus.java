@@ -229,10 +229,19 @@ public class NanoStatus {
 
     private static Class<?> getClassByName(final String name) {
         try {
-            return Class.forName(BuildConfig.APPLICATION_ID + name);
+            // Resolve against the code namespace rather than BuildConfig.APPLICATION_ID so
+            // reflective lookups still work for installable variants (e.g. the ".x2" flavor)
+            // whose applicationId carries a suffix while the Java package stays the same.
+            return Class.forName(codeNamespace() + name);
         } catch (ClassNotFoundException e) {
             return null;
         }
+    }
+
+    private static String codeNamespace() {
+        final String className = BuildConfig.class.getName();
+        final int lastDot = className.lastIndexOf('.');
+        return lastDot > 0 ? className.substring(0, lastDot) : className;
     }
 
 }

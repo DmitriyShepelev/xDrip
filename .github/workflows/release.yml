@@ -3,6 +3,7 @@ name: Release
 on:
   push:
     branches: [master]
+  workflow_dispatch:
 
 jobs:
   release:
@@ -25,8 +26,23 @@ jobs:
         with:
           validate-wrappers: false
 
+      - name: Decode variant signing keystore
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+            echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/variant.keystore"
+            echo "VARIANT_KEYSTORE_FILE=$RUNNER_TEMP/variant.keystore" >> "$GITHUB_ENV"
+            echo "VARIANT_KEYSTORE_PASSWORD=android" >> "$GITHUB_ENV"
+            echo "VARIANT_KEY_ALIAS=androiddebugkey" >> "$GITHUB_ENV"
+            echo "VARIANT_KEY_PASSWORD=android" >> "$GITHUB_ENV"
+            echo "Variant signing keystore decoded; variant4 APK will be signed."
+          else
+            echo "No DEBUG_KEYSTORE_BASE64 secret set; variant4 APK will be unsigned."
+          fi
+
       - name: Build release APKs
-        run: ./gradlew assembleProdRelease
+        run: ./gradlew assembleProdRelease assembleVariant4Release
         env:
           GRADLE_OPTS: "-Djavax.xml.parsers.SAXParserFactory=com.sun.org.apache.xerces.internal.jaxp.SAXParserFactoryImpl"
 
@@ -46,3 +62,5 @@ jobs:
           files: |
             app/build/outputs/apk/prod/release/app-prod-release-unsigned.apk
             wear/build/outputs/apk/prod/release/wear-prod-release-unsigned.apk
+            app/build/outputs/apk/variant4/release/app-variant4-release.apk
+            wear/build/outputs/apk/variant4/release/wear-variant4-release.apk
