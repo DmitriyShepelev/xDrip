@@ -1,11 +1,10 @@
 apply plugin: 'com.android.library'
 android {
-    namespace 'com.twofortyfouram.locale.api'
-    compileSdk 34
+    compileSdkVersion 36
 
     defaultConfig {
-        minSdkVersion 21
-        targetSdkVersion 23
+        minSdkVersion 26
+        targetSdkVersion 26
         multiDexEnabled false
     }
 
@@ -16,6 +15,7 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.txt'
         }
     }
+    namespace 'com.twofortyfouram.locale.api'
 }
 
 dependencies {

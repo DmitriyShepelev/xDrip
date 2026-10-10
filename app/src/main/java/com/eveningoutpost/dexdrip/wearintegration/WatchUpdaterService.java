@@ -76,7 +76,6 @@ import com.google.android.gms.wearable.Wearable;
 import com.google.android.gms.wearable.WearableListenerService;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.google.gson.internal.bind.DateTypeAdapter;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -383,7 +382,6 @@ public class WatchUpdaterService extends WearableListenerService implements
         if (entries != null) {
             final Gson gson = new GsonBuilder()
                     .excludeFieldsWithoutExposeAnnotation()
-                    .registerTypeAdapter(Date.class, new DateTypeAdapter())
                     .serializeSpecialFloatingPointValues()
                     .create();
 
@@ -449,7 +447,6 @@ public class WatchUpdaterService extends WearableListenerService implements
 
             Gson gson = new GsonBuilder()
                     .excludeFieldsWithoutExposeAnnotation()
-                    .registerTypeAdapter(Date.class, new DateTypeAdapter())
                     .serializeSpecialFloatingPointValues()
                     .create();
 
@@ -523,7 +520,6 @@ public class WatchUpdaterService extends WearableListenerService implements
 
             Gson gson = new GsonBuilder()
                     .excludeFieldsWithoutExposeAnnotation()
-                    .registerTypeAdapter(Date.class, new DateTypeAdapter())
                     .serializeSpecialFloatingPointValues()
                     .create();
 
@@ -570,7 +566,6 @@ public class WatchUpdaterService extends WearableListenerService implements
 
             Gson gson = new GsonBuilder()
                     .excludeFieldsWithoutExposeAnnotation()
-                    .registerTypeAdapter(Date.class, new DateTypeAdapter())
                     .serializeSpecialFloatingPointValues()
                     .create();
 
@@ -1805,6 +1800,7 @@ public class WatchUpdaterService extends WearableListenerService implements
             dataMap.putInt("bridge_battery", mPrefs.getInt("bridge_battery", -1));
             dataMap.putInt("nfc_sensor_age", mPrefs.getInt("nfc_sensor_age", -1));
 
+            dataMap.putBoolean("enable_wear_auto_update", mPrefs.getBoolean("enable_wear_auto_update", true));
             dataMap.putBoolean("sync_wear_logs", mPrefs.getBoolean("sync_wear_logs", false));
             //Alerts:
             dataMap.putString("persistent_high_repeat_mins", mPrefs.getString("persistent_high_repeat_mins", "20"));

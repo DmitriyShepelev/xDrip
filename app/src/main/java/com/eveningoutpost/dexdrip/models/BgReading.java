@@ -11,7 +11,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.AsyncTask;
 import android.os.PowerManager;
-import android.preference.PreferenceManager;
+import androidx.preference.PreferenceManager;
 import android.provider.BaseColumns;
 
 import com.activeandroid.Model;
@@ -48,7 +48,6 @@ import com.eveningoutpost.dexdrip.xdrip;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.annotations.Expose;
-import com.google.gson.internal.bind.DateTypeAdapter;
 import com.squareup.wire.Wire;
 
 import org.json.JSONException;
@@ -1012,9 +1011,10 @@ public class BgReading extends Model implements ShareUploadableBg {
         return list;
     }
 
+    // A candidate reading is rejected if its timestamp falls within this margin of an existing reading.
+    static long readingProximityMarginMs = DexCollectionType.getCurrentSamplePeriod() * 4 / 5;
     public static BgReading readingNearTimeStamp(long startTime) {
-        long margin = (4 * 60 * 1000);
-        return readingNearTimeStamp(startTime, margin);
+        return readingNearTimeStamp(startTime, readingProximityMarginMs);
     }
 
     public static BgReading readingNearTimeStamp(long startTime, final long margin) {
@@ -1196,6 +1196,14 @@ public class BgReading extends Model implements ShareUploadableBg {
             return bgr;
         } else {
             return existing;
+        }
+    }
+
+    public static void bgReadingInsertFromWebFollow(double calculated_value, long timestamp) {
+        final BgReading bgr = bgReadingInsertFromG5(calculated_value, timestamp, null);
+        if (bgr != null) {
+            bgr.source_info = "Web Follow";
+            bgr.save();
         }
     }
 
@@ -1875,7 +1883,6 @@ public class BgReading extends Model implements ShareUploadableBg {
     public String toS() {
         Gson gson = new GsonBuilder()
                 .excludeFieldsWithoutExposeAnnotation()
-                .registerTypeAdapter(Date.class, new DateTypeAdapter())
                 .serializeSpecialFloatingPointValues()
                 .create();
         return gson.toJson(this);
