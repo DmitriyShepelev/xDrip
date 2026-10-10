@@ -130,9 +130,6 @@ android {
         }
     }
     namespace 'com.eveningoutpost.dexdrip'
-    buildFeatures {
-        buildConfig true
-    }
 }
 
 allprojects {

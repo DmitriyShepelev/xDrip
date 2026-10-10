@@ -249,9 +249,6 @@ android {
         }
     }
     namespace 'com.eveningoutpost.dexdrip'
-    buildFeatures {
-        buildConfig true
-    }
 
 }
 
@@ -288,7 +285,7 @@ dependencies {
     implementation(name: 'ns-sdk-full-release', ext: 'aar')
 
     //implementation 'androidx.core:core-ktx:1.9.0'
-    implementation 'org.jetbrains.kotlin:kotlin-stdlib:1.9.22'
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib:1.8.22'
 
     implementation ('androidx.appcompat:appcompat:1.0.0')
     implementation ('com.google.android.material:material:1.1.0')

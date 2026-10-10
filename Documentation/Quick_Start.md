@@ -1,5 +1,22 @@
 # Quick Start
 
+### Updating a customized installation
+
+Rebase the fork's custom commits onto the latest `NightscoutFoundation/xDrip`
+`master` on a separate branch, retaining the upstream build-tool versions when
+resolving conflicts. The `variant4` flavor uses `jamorham.xdrip.plus.variant4`
+on both phone and watch so it can coexist with the standard app.
+
+Build matching local installers with:
+
+```powershell
+.\gradlew.bat :app:assembleProdDebug :app:assembleVariant4Debug :wear:assembleProdDebug :wear:assembleVariant4Debug
+```
+
+Before updating in place, verify that each APK's signing certificate matches the
+installed package. Use `adb install -r` with an explicit device serial to retain
+app data; do not uninstall or clear data to resolve an update failure.
+
 ### Currently Recommended IDE
 
 Android Studio Giraffe | 2022.3.1 Patch 3

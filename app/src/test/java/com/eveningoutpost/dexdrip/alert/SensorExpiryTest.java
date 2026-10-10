@@ -55,6 +55,17 @@ public class SensorExpiryTest extends RobolectricTestWithConfig {
                 .that(SensorExpiry.isExpiryNote("Reminder: Take insulin → " + masterNote("2 hours"))).isTrue();
     }
 
+    @Test
+    public void testRecognizesConfiguredExpiryDateFromMaster() {
+        val message = xdrip.gs(R.string.sensor_will_expire_on, "Mon 8:00 am");
+        val note = SensorExpiry.NOTE_PREFIX + message;
+
+        assertWithMessage("configured expiry date recognized by follower")
+                .that(SensorExpiry.isExpiryNote(note)).isTrue();
+        assertWithMessage("same expiry date displayed by follower")
+                .that(SensorExpiry.messageFromNote(note)).isEqualTo(message);
+    }
+
     /**
      * Master and follower both on the same language, and not English.
      */
