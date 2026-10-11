@@ -136,6 +136,11 @@ public class Pref {
     }
 
     public static boolean setString(final String pref, final String str) {
+        if ("dex_txid".equals(pref)
+                && !com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.acceptsTransmitterId(str)) {
+            UserError.Log.e(TAG, "Refusing to reassign a saved G6 sensor history to another transmitter");
+            return false;
+        }
         initializePrefs();
         if (prefs != null) {
             prefs.edit().putString(pref, str).apply();

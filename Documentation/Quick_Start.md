@@ -31,7 +31,10 @@ commands wait for its next connection and normal G6 warmup still applies.
 Transmitter IDs cannot be reassigned to another configured history.
 
 Disabling stops the other collector and retains both histories; single-sensor
-operation continues with the last explicitly selected default. Existing remote
+native G6 operation continues with the last explicitly selected default. Saved
+transmitter IDs remain locked even while dual collection is off: changing
+collection method or assigning a new transmitter to a saved history is not
+supported. Existing remote
 uploads may retain readings previously delivered from another default. Matching
 Wear builds clear displayed glucose and graphs when the source changes or has
 no reading, replace watch glucose/calibration history, and reject delayed

@@ -97,7 +97,7 @@ public class NSEmulatorReceiver extends BroadcastReceiver {
                                 switch (collection) {
 
                                     case "entries":
-                                        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.enabledAtStartup()) {
+                                        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.configuredAtStartup()) {
                                             Log.e(TAG, "Ignoring emulator glucose while two native G6 collectors are configured");
                                             break;
                                         }

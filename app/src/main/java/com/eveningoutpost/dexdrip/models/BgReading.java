@@ -1400,7 +1400,7 @@ public class BgReading extends Model implements ShareUploadableBg {
     }
 
     public static BgReading bgReadingInsertFromJson(String json, boolean do_notification, boolean force_sensor) {
-        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.enabledAtStartup()) {
+        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.configuredAtStartup()) {
             UserError.Log.e(TAG, "Ignoring non-native glucose while two G6 collectors are configured");
             return null;
         }
@@ -1451,7 +1451,7 @@ public class BgReading extends Model implements ShareUploadableBg {
 
     // TODO this method shares some code with above.. merge
     public static void bgReadingInsertFromInt(int value, long timestamp, long margin, boolean do_notification, String source_info) {
-        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.enabledAtStartup()) {
+        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.configuredAtStartup()) {
             UserError.Log.e(TAG, "Ignoring non-native glucose while two G6 collectors are configured");
             return;
         }

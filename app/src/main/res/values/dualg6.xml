@@ -5,6 +5,8 @@
     <string name="dual_g6_enable">Collect two native G6 transmitters</string>
     <string name="dual_g6_disabled">Off by default. Requires two different G6 transmitters, native transmitter algorithm mode, and phone collection. Existing single-sensor operation is unchanged until enabled.</string>
     <string name="dual_g6_settings_invalid">Default sensor collection is stopped: restore G6 native transmitter algorithm, turn off fallback and watch collection, then reopen this screen. No other sensor will be used as the default automatically.</string>
+    <string name="dual_g6_locked_transmitter">This transmitter ID is bound to a saved sensor history and cannot be changed while the G6 pair is retained.</string>
+    <string name="dual_g6_disabled_pair_warning">Saved G6 histories still require native G6 collection. Restore native settings before expecting readings or alerts from the retained default.</string>
     <string name="dual_g6_default_option">Default: %1$s</string>
     <string name="dual_g6_sensor_title">G6 %1$s — %2$s</string>
     <string name="dual_g6_default">default source</string>

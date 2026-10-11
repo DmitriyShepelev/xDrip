@@ -564,6 +564,38 @@ public class DualG6Test extends RobolectricTestWithConfig {
     }
 
     @Test
+    public void disabledPairStillLocksItsHistoryToTheSelectedTransmitter() throws Exception {
+        DualG6.write(base, new DualG6.State(false, pair.first, pair.second, 1, 2));
+        activate(false);
+        assertFalse(DualG6.enabledAtStartup());
+        assertEquals("DualG6.db", DualG6.databaseName());
+        assertEquals(pair.second, Pref.getString("dex_txid", ""));
+        assertEquals(pair.second, Ob1G5CollectionService.getTransmitterID());
+        assertFalse(DualG6.acceptsTransmitterId(pair.first));
+        assertFalse(Pref.setString("dex_txid", pair.first));
+        Pref.getInstance().edit().putString("dex_txid", pair.first).commit();
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertEquals(pair.second, Pref.getString("dex_txid", ""));
+        assertTrue(DualG6.outputsAllowed());
+        Ob1G5CollectionService.clearDataWhenTransmitterIdEntered(pair.first);
+        assertEquals(pair.second, Ob1G5CollectionService.getTransmitterID());
+        Pref.setString("dex_collection_method", "NSEmulator");
+        assertFalse(DualG6.outputsAllowed());
+        java.lang.reflect.Method shouldRun = Ob1G5CollectionService.class.getDeclaredMethod("shouldServiceRun");
+        shouldRun.setAccessible(true);
+        assertFalse((Boolean) shouldRun.invoke(null));
+        assertNull(BgReading.bgReadingInsertFromJson(
+                "{\"timestamp\":" + JoH.tsl() + ",\"calculated_value\":178}", true, true));
+        assertEquals(0, new Select().from(BgReading.class).count());
+        Pref.setString("dex_collection_method", "DexcomG5");
+        Pref.setBoolean("using_g6", false);
+        assertFalse(DualG6.outputsAllowed());
+        assertFalse((Boolean) shouldRun.invoke(null));
+        assertTrue(com.eveningoutpost.dexdrip.services.G5BaseService.usingG6());
+        assertTrue(Ob1G5CollectionService.usingNativeMode());
+    }
+
+    @Test
     public void firstRunIsDisabledAndPreservesLegacyStores() {
         new File(base.getFilesDir(), "dual-g6.json").delete();
         DualG6.initialize(base, false);

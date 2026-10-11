@@ -546,6 +546,10 @@ public class BluetoothScan extends ListActivityWithMenu {
             @Override
             public void onClick(View v) {
                 if (!TextUtils.isEmpty(serialNumberView.getText())) {
+                    if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.acceptsTransmitterId(serialNumberView.getText().toString())) {
+                        Toast.makeText(BluetoothScan.this, R.string.dual_g6_locked_transmitter, Toast.LENGTH_LONG).show();
+                        return;
+                    }
                     prefs.edit().putString("dex_txid", serialNumberView.getText().toString()).apply();
                 }
                 dialog.dismiss();

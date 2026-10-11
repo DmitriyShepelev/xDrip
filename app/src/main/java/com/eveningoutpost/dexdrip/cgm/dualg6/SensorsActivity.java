@@ -84,6 +84,12 @@ public final class SensorsActivity extends BaseAppCompatActivity {
             TextView disabled = new TextView(this);
             disabled.setText(R.string.dual_g6_disabled);
             layout.addView(disabled);
+            if (!state.first.isEmpty() && !DualG6.nativeCollectionSettings(Pref.getInstance())) {
+                TextView warning = new TextView(this);
+                warning.setText(R.string.dual_g6_disabled_pair_warning);
+                warning.setTextColor(0xffef5350);
+                layout.addView(warning);
+            }
             return;
         }
         if (!DualG6.nativeSettings(Pref.getInstance())) {

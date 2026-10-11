@@ -553,7 +553,7 @@ public class Ob1G5CollectionService extends G5BaseService {
 
     private static void init_tx_id() {
         val TXID_PREF = "dex_txid";
-        val txid = com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.enabledAtStartup()
+        val txid = com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.configuredAtStartup()
                 ? com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.transmitterId() : Pref.getString(TXID_PREF, "NULL");
         val txid_filtered = txid.trim();
         transmitterID = txid_filtered;
@@ -837,8 +837,10 @@ public class Ob1G5CollectionService extends G5BaseService {
     // should this service be running? Used to decide when to shut down
     private static boolean shouldServiceRun() {
         if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.collectorAllowed()) return false;
-        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.enabledAtStartup()
-                && !com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.nativeSettings(Pref.getInstance())) return false;
+        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.configuredAtStartup()
+                && (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.nativeCollectionSettings(Pref.getInstance())
+                || com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.enabledAtStartup()
+                && !com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.nativeSettings(Pref.getInstance()))) return false;
         if (!Pref.getBooleanDefaultFalse(OB1G5_PREFS)) return false;
         if (!(DexCollectionType.getDexCollectionType() == DexcomG5)) return false;
 
@@ -2146,7 +2148,7 @@ public class Ob1G5CollectionService extends G5BaseService {
 
     // are we using the G5 Transmitter to evaluate readings
     public static boolean usingNativeMode() {
-        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.enabledAtStartup()) return true;
+        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.configuredAtStartup()) return true;
         return usingCollector()
                 && Pref.getBooleanDefaultFalse("ob1_g5_use_transmitter_alg")
                 && Pref.getBooleanDefaultFalse(OB1G5_PREFS);
@@ -2169,7 +2171,7 @@ public class Ob1G5CollectionService extends G5BaseService {
     }
 
     public static boolean fallbackToXdripAlgorithm() {
-        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.enabledAtStartup()) return false;
+        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.configuredAtStartup()) return false;
         return Pref.getBooleanDefaultFalse("ob1_g5_fallback_to_xdrip");
     }
 
@@ -2619,6 +2621,10 @@ public class Ob1G5CollectionService extends G5BaseService {
     }
 
     public static void clearDataWhenTransmitterIdEntered(final String txid) {
+        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.acceptsTransmitterId(txid)) {
+            UserError.Log.e(TAG, "Refusing to clear native state for an ID outside the configured sensor pair");
+            return;
+        }
         try {
             UserError.Log.e(TAG, "Clearing data when new transmitter is entered: " + txid);
             Ob1G5StateMachine.emptyQueue();

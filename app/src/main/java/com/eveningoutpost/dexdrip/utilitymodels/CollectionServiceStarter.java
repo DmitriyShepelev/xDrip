@@ -236,9 +236,11 @@ public class CollectionServiceStarter {
     }
 
     private void start(Context context, String collection_method) {
-        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.enabledAtStartup()
-                && !com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.nativeSettings(Pref.getInstance())) {
-            Log.e(TAG, "Two G6 sensors require native phone collection; refusing another data source");
+        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.configuredAtStartup()
+                && (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.nativeCollectionSettings(Pref.getInstance())
+                || com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.enabledAtStartup()
+                && !com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.nativeSettings(Pref.getInstance()))) {
+            Log.e(TAG, "Saved G6 sensor histories require native phone collection; refusing another data source");
             return;
         }
         Log.d(TAG, "start called: " + collection_method);

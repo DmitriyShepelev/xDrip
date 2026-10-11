@@ -683,7 +683,7 @@ public class Ob1G5StateMachine {
     public static boolean doGetData(Ob1G5CollectionService parent, RxBleConnection connection) {
         if (connection == null) return false;
         // TODO switch modes depending on conditions as to whether we are using internal
-        final boolean use_g5_internal_alg = com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.enabledAtStartup()
+        final boolean use_g5_internal_alg = com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.configuredAtStartup()
                 || Pref.getBooleanDefaultFalse("ob1_g5_use_transmitter_alg");
         UserError.Log.d(TAG, use_g5_internal_alg ? ("Requesting Glucose Data " + (usingG6() ? (shortTxId() ? "G7" : "G6") : "G5")) : "Requesting Sensor Data");
 

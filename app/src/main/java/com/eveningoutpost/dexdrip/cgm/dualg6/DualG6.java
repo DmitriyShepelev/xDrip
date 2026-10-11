@@ -40,6 +40,8 @@ public final class DualG6 {
     private static Context storage;
     private static State startup;
     private static boolean secondary;
+    private static SharedPreferences.OnSharedPreferenceChangeListener transmitterGuard;
+    private static SharedPreferences guardedPreferences;
 
     private DualG6() { }
 
@@ -158,19 +160,28 @@ public final class DualG6 {
 
     public static boolean outputsAllowed() {
         if (secondary || !collectorAllowed()) return false;
-        if (!enabledAtStartup()) return true;
+        if (!configuredAtStartup()) return true;
         SharedPreferences prefs = Pref.getInstance();
-        return prefs != null && nativeSettings(prefs)
-                && transmitterId().equals(normalizeId(prefs.getString("dex_txid", "")));
+        return prefs != null
+                && transmitterId().equals(normalizeId(prefs.getString("dex_txid", "")))
+                && nativeCollectionSettings(prefs)
+                && (!enabledAtStartup() || nativeSettings(prefs));
+    }
+
+    public static boolean acceptsTransmitterId(String id) {
+        return !configuredAtStartup() || transmitterId().equals(normalizeId(id));
     }
 
     public static boolean nativeSettings(SharedPreferences prefs) {
+        return nativeCollectionSettings(prefs) && !prefs.getBoolean("enable_wearG5", false);
+    }
+
+    public static boolean nativeCollectionSettings(SharedPreferences prefs) {
         return "DexcomG5".equals(prefs.getString("dex_collection_method", ""))
                 && prefs.getBoolean("using_g6", false)
                 && prefs.getBoolean("use_ob1_g5_collector_service", false)
                 && prefs.getBoolean("ob1_g5_use_transmitter_alg", false)
                 && !prefs.getBoolean("ob1_g5_fallback_to_xdrip", false)
-                && !prefs.getBoolean("enable_wearG5", false)
                 && !prefs.getBoolean("display_glucose_from_plugin", false);
     }
 
@@ -300,10 +311,27 @@ public final class DualG6 {
 
     public static void prepareMainPreferences(Context context) {
         State state = startup;
-        if (state == null || !state.enabled) return;
+        if (state == null || state.first.isEmpty()) return;
         SharedPreferences prefs = android.preference.PreferenceManager.getDefaultSharedPreferences(context);
         if (!prefs.edit().putString("dex_txid", state.transmitter(profile())).commit()) {
             throw new IllegalStateException("Cannot select default transmitter");
+        }
+        if (transmitterGuard == null) {
+            transmitterGuard = (changed, key) -> {
+                if ("dex_txid".equals(key) && !acceptsTransmitterId(changed.getString(key, ""))) {
+                    android.util.Log.e("DualG6", "Rejecting transmitter ID change for a retained sensor history");
+                    if (!changed.edit().putString(key, transmitterId()).commit()) {
+                        throw new IllegalStateException("Cannot restore configured transmitter ID");
+                    }
+                }
+            };
+        }
+        if (guardedPreferences != prefs) {
+            if (guardedPreferences != null) {
+                guardedPreferences.unregisterOnSharedPreferenceChangeListener(transmitterGuard);
+            }
+            prefs.registerOnSharedPreferenceChangeListener(transmitterGuard);
+            guardedPreferences = prefs;
         }
     }
 }
