@@ -146,6 +146,7 @@
     <string name="pref_notification_snooze_minutes">Notification Snooze Duration</string>
     <string name="pref_summary_notification_snooze_minutes">Duration for notification snooze, in 5 minute intervals</string>
     <string name="snooze_default">Snooze Default</string>
+    <string name="snooze_two_hours">Snooze 2h</string>
     <string name="pref_persistent_high_alert_enabled">High Alerts</string>
     <string name="pref_summary_persistent_high_alert_enabled">Enable Persistent High alerts</string>
     <string name="pref_run_ble_scan_constantly">Scan for G5</string>
@@ -231,6 +232,8 @@
     <string name="notify_collector_started">%1$s Collector Started on Watch</string>
     <string name="notify_low_predicted_in_n_mins">Low predicted in %1$d mins.</string>
     <string name="snooze">Snooze</string>
+    <string name="snooze_phone_alert">Snooze phone alert</string>
+    <string name="snooze_phone_alert_summary">Choose a duration to snooze the active glucose alert on your connected phone.</string>
     <string name="no_active_alert_exists">No active alert exists</string>
     <string name="active_alert_exists_named">Active alert exists named</string>
     <string name="bracket_not_snoozed">(not snoozed)</string>

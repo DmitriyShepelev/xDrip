@@ -187,6 +187,29 @@ Phone and watch alerts can be distinguished by their **Open** dialog.  The phone
 
 The watch Snooze performs the same functionality that the phone Snooze performs.  Tapping the Snooze button and number from the NumberPicker, on either device, will snooze the alert on both the phone and the watch.  The snoozed active alert will trigger a toast message on the paired device to alert the user of the snooze.
 
+Open **Snooze Alert** in the watch app launcher to choose the duration for the
+existing active low or high glucose alert. **Snooze Default** keeps the alert's
+configured snooze duration (or the existing low/high fallback when unset).
+**Snooze 2h** is a separate two-hour option, also available on watch-generated
+glucose alert notifications. The picker starts at two hours and allows another
+duration before tapping **Snooze**. If the alert is running only on the phone,
+**Snooze Default** requests the phone alert's existing default; **Snooze 2h** and
+**Snooze phone alert** send the fixed or selected duration. Requests go to the matching phone app
+over Wear integration; the phone must be connected. This does not create a new
+alert, change its threshold, or disable all low/high alerts. An explicitly
+configured custom notification duration remains unchanged.
+
+Phone-generated low/high glucose notifications also include **Snooze Alert**
+(the existing default) and **Snooze 2h** as watch actions. **Snooze 2h** sends
+the action directly to the phone without opening the watch chooser or a phone
+screen. The notification must still match the phone's active alert occurrence,
+not just its configured low/high rule; old notifications are rejected after a
+new occurrence starts. Validation and snoozing use the same alert-player lock.
+The original
+phone notification buttons and swipe-to-snooze behavior remain unchanged; only
+the explicit two-hour action skips the brief accidental-dismissal confirmation.
+The phone must be connected for its mirrored notification actions to work.
+
 Note, tapping the other Snooze buttons, such as **Disable All alerts** will only snooze the alarms on the active device.
 
 The following image shows xDrip+ app Battery Alert under **Extra Alerts (xDrip+)** and example alerts on both devices.

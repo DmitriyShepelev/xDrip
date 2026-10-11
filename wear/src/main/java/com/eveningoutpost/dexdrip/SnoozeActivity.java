@@ -77,14 +77,7 @@ public class SnoozeActivity extends Activity {//ActivityWithMenu {
         return snoozeValues[pickedNumber];
     }
 
-    static public int getDefaultSnooze(boolean above) {
-        if (above) {
-            return 120;
-        }
-        return 30;
-    }
-
-    static void SetSnoozePickerValues(NumberPicker picker, boolean above, int default_snooze) {
+    static void SetSnoozePickerValues(NumberPicker picker) {
         String[] values=new String[snoozeValues.length];
         for(int i=0;i<values.length;i++){
             values[i]=getNameFromTime(snoozeValues[i]);
@@ -94,11 +87,7 @@ public class SnoozeActivity extends Activity {//ActivityWithMenu {
         picker.setMinValue(0);
         picker.setDisplayedValues(values);
         picker.setWrapSelectorWheel(false);
-        if(default_snooze != 0) {
-            picker.setValue(getSnoozeLocatoin(default_snooze));
-        } else {
-            picker.setValue(getSnoozeLocatoin(getDefaultSnooze(above)));
-        }
+        picker.setValue(getSnoozeLocatoin(AlertPlayer.TWO_HOUR_SNOOZE_MINUTES));
     }
 
 
@@ -111,6 +100,7 @@ public class SnoozeActivity extends Activity {//ActivityWithMenu {
         setContentView(R.layout.activity_snooze);
         alertStatus = (TextView) findViewById(R.id.alert_status);
         snoozeValue = (NumberPicker) findViewById(R.id.snooze);
+        SetSnoozePickerValues(snoozeValue);
 
         prefs =  PreferenceManager.getDefaultSharedPreferences(getApplicationContext());
         doMgdl = (prefs.getString("units", "mgdl").compareTo("mgdl") == 0);
@@ -138,6 +128,14 @@ public class SnoozeActivity extends Activity {//ActivityWithMenu {
 
     public void addListenerOnButton() {
         buttonSnooze = (Button)findViewById(R.id.button_snooze);
+        findViewById(R.id.button_snooze_default).setOnClickListener(v -> {
+            AlertPlayer.getPlayer().Snooze(getApplicationContext(), AlertPlayer.getDefaultAlertSnoozeMinutes());
+            finish();
+        });
+        findViewById(R.id.button_snooze_two_hours).setOnClickListener(v -> {
+            AlertPlayer.getPlayer().Snooze(getApplicationContext(), AlertPlayer.TWO_HOUR_SNOOZE_MINUTES);
+            finish();
+        });
 
         //low alerts
         disableLowAlerts = (Button)findViewById(R.id.button_disable_low_alerts);
@@ -328,7 +326,7 @@ public class SnoozeActivity extends Activity {//ActivityWithMenu {
         }
         long now = new Date().getTime();
         if(activeBgAlert == null ) {
-            sendRemoteSnooze.setVisibility(Pref.getBooleanDefaultFalse("send_snooze_to_remote") ? View.VISIBLE : View.GONE);
+            sendRemoteSnooze.setVisibility(View.VISIBLE);
             if (prefs.getLong("alerts_disabled_until", 0) > now
                     ||
                     (prefs.getLong("low_alerts_disabled_until", 0) > now
@@ -339,11 +337,11 @@ public class SnoozeActivity extends Activity {//ActivityWithMenu {
                 status = "";
             }
             else {
-                status = getString(R.string.no_active_alert_exists);
+                status = getString(R.string.snooze_phone_alert_summary);
             }
             buttonSnooze.setVisibility(View.GONE);
-            snoozeValue.setVisibility(View.GONE);
         } else {
+            buttonSnooze.setVisibility(View.VISIBLE);
             sendRemoteSnooze.setVisibility(View.GONE);
             if(!aba.ready_to_alarm()) {
                 status = "Active alert exists named \"" + activeBgAlert.name
@@ -353,7 +351,6 @@ public class SnoozeActivity extends Activity {//ActivityWithMenu {
             } else {
                 status = getString(R.string.active_alert_exists_named)+" \"" + activeBgAlert.name + "\" "+getString(R.string.bracket_not_snoozed);
             }
-            SetSnoozePickerValues(snoozeValue, activeBgAlert.above, activeBgAlert.default_snooze);
         }
 
         //check if there are disabled alerts and if yes add warning
@@ -382,8 +379,9 @@ public class SnoozeActivity extends Activity {//ActivityWithMenu {
     }
 
     public void setSendRemoteSnoozeOnClick(View v) {
-        JoH.static_toast_short("Remote snooze..");
-        AlertPlayer.getPlayer().Snooze(xdrip.getAppContext(), -1);
+        JoH.static_toast_short(getString(R.string.sending_snooze));
+        AlertPlayer.getPlayer().Snooze(xdrip.getAppContext(), getTimeFromSnoozeValue(snoozeValue.getValue()));
+        finish();
     }
 
 }

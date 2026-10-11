@@ -24,28 +24,43 @@
             android:id="@+id/scrollView4" >
             <LinearLayout
                 android:layout_width="fill_parent"
-                android:layout_height="fill_parent"
+                android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:gravity="center_horizontal"
                 android:showDividers="middle">
                 <LinearLayout
                     android:layout_width="fill_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight=".2"
+                    android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:gravity="center_horizontal">
                     <Button
+                        android:id="@+id/button_snooze_default"
+                        android:layout_width="fill_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/snooze_default" />
+                    <Button
+                        android:id="@+id/button_snooze_two_hours"
+                        android:layout_width="fill_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/snooze_two_hours" />
+                    <Button
                         android:id="@+id/button_snooze"
                         android:layout_width="fill_parent"
-                        android:layout_height="fill_parent"
+                        android:layout_height="wrap_content"
                         android:text="@string/snooze"
                         android:layout_margin="1dp"
                         android:textSize="16sp" />
+                    <Button
+                        android:id="@+id/send_remote_snooze"
+                        android:layout_width="fill_parent"
+                        android:layout_height="wrap_content"
+                        android:onClick="setSendRemoteSnoozeOnClick"
+                        android:text="@string/snooze_phone_alert"
+                        android:backgroundTint="@color/colorPrimaryDark" />
                 </LinearLayout>
                 <LinearLayout
                     android:layout_width="fill_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight=".25"
+                    android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:gravity="center_horizontal">
 
@@ -58,8 +73,7 @@
                 </LinearLayout>
                 <LinearLayout
                     android:layout_width="fill_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight=".25"
+                    android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:gravity="center_horizontal"
                     android:paddingTop="10dp">
@@ -74,8 +88,7 @@
                     </LinearLayout>
                 <LinearLayout
                     android:layout_width="fill_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight=".3"
+                    android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:gravity="center_horizontal">
                     <Button
@@ -108,13 +121,6 @@
                         android:layout_width="fill_parent"
                         android:layout_height="wrap_content"
                         android:text="@string/re_enable_all_alerts"/>
-                    <Button
-                        android:id="@+id/send_remote_snooze"
-                        android:layout_width="fill_parent"
-                        android:layout_height="wrap_content"
-                        android:onClick="setSendRemoteSnoozeOnClick"
-                        android:text="Send Remote Snooze"
-                        android:backgroundTint="@color/colorPrimaryDark" />
                 </LinearLayout>
             </LinearLayout>
         </ScrollView>

@@ -315,6 +315,8 @@
     <string name="history">History</string>
     <string name="statistics">Statistics</string>
     <string name="snooze_alert">Snooze Alert</string>
+    <string name="snooze_two_hours">Snooze 2h</string>
+    <string name="snooze_notification_no_longer_matches">This notification no longer matches the active glucose alert. Use the latest alert notification.</string>
     <string name="less_common_settings">Less common settings</string>
     <string name="view_recent_errors_warnings">View Recent Errors/Warnings</string>
     <string name="other_settings">Other Settings</string>
