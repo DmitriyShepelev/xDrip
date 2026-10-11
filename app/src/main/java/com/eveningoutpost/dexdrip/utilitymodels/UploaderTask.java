@@ -34,6 +34,7 @@ public class UploaderTask extends AsyncTask<String, Void, Void> {
 
 
     public Void doInBackground(String... urls) {
+        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed()) return null;
         try {
             Log.d(TAG, "UploaderTask doInBackground called");
             final List<Long> circuits = new ArrayList<>();
@@ -71,6 +72,7 @@ public class UploaderTask extends AsyncTask<String, Void, Void> {
 
 
             for (long THIS_QUEUE : circuits) {
+                if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed()) return null;
 
                 final List<BgReading> bgReadings = new ArrayList<>();
                 final List<Calibration> calibrations = new ArrayList<>();

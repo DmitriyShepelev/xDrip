@@ -1,0 +1,118 @@
+package com.eveningoutpost.dexdrip.utilitymodels;
+
+import com.activeandroid.query.Delete;
+import com.activeandroid.query.Select;
+import com.eveningoutpost.dexdrip.RobolectricTestWithConfig;
+import com.eveningoutpost.dexdrip.models.BgReading;
+import com.eveningoutpost.dexdrip.models.Calibration;
+import com.eveningoutpost.dexdrip.models.Sensor;
+import com.eveningoutpost.dexdrip.models.TransmitterData;
+import com.eveningoutpost.dexdrip.models.Treatments;
+import com.google.android.gms.wearable.DataMap;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.robolectric.RuntimeEnvironment;
+
+import static org.junit.Assert.*;
+
+public class PhoneGlucoseSourceTest extends RobolectricTestWithConfig {
+    @Before
+    @After
+    public void clean() {
+        PersistentStore.setLong("dual-g6-phone-generation", 0);
+        PersistentStore.setString("dual-g6-phone-transmitter", "");
+        Pref.setBoolean("dual-g6-phone-source", false);
+        BgReading.deleteALL();
+        new Delete().from(CalibrationSendQueue.class).execute();
+        new Delete().from(Calibration.class).execute();
+        new Delete().from(TransmitterData.class).execute();
+        new Delete().from(SensorSendQueue.class).execute();
+        new Delete().from(Sensor.class).execute();
+        new Delete().from(Treatments.class).execute();
+    }
+
+    private DataMap source(long generation, String transmitter) {
+        DataMap data = new DataMap();
+        data.putBoolean("dual_g6_source", true);
+        data.putBoolean("dual_g6_enabled", true);
+        data.putLong("dual_g6_generation", generation);
+        data.putString("dual_g6_transmitter", transmitter);
+        return data;
+    }
+
+    private void reading(double glucose) {
+        BgReading reading = new BgReading();
+        reading.timestamp = System.currentTimeMillis();
+        reading.calculated_value = glucose;
+        reading.raw_data = -0.1597;
+        reading.uuid = java.util.UUID.randomUUID().toString();
+        reading.save();
+    }
+
+    @Test
+    public void defaultChangeClearsGlucoseOnlyAndRejectsDelayedOldSource() {
+        assertTrue(PhoneGlucoseSource.accept(source(1, "8HAB12")));
+        reading(111);
+        Sensor sensor = Sensor.create(System.currentTimeMillis() - 3600000);
+        assertNotNull(sensor);
+        Calibration calibration = new Calibration();
+        calibration.uuid = "calibration";
+        calibration.save();
+        CalibrationSendQueue.addToQueue(calibration, RuntimeEnvironment.getApplication());
+        Treatments treatment = new Treatments();
+        treatment.uuid = "meal";
+        treatment.carbs = 20;
+        treatment.save();
+        assertTrue(PhoneGlucoseSource.accept(source(2, "8HCD34")));
+        assertEquals(0, new Select().from(BgReading.class).count());
+        assertEquals(0, new Select().from(Calibration.class).count());
+        assertEquals(0, new Select().from(CalibrationSendQueue.class).count());
+        assertNull(Sensor.currentSensor());
+        assertEquals(1, new Select().from(Treatments.class).count());
+        reading(222);
+        assertFalse(PhoneGlucoseSource.accept(source(1, "8HAB12")));
+        assertFalse(PhoneGlucoseSource.accept(source(2, "8HAB12")));
+        assertEquals(1, new Select().from(BgReading.class).count());
+        assertEquals("8HCD34", PersistentStore.getString("dual-g6-phone-transmitter"));
+    }
+
+    @Test
+    public void sameSourceRefreshPreservesHistoryAndNeverEnablesWatchCollection() {
+        Pref.setBoolean("enable_wearG5", true);
+        Pref.setBoolean("force_wearG5", true);
+        assertTrue(PhoneGlucoseSource.accept(source(1, "8HAB12")));
+        reading(123);
+        assertTrue(PhoneGlucoseSource.accept(source(1, "8HAB12")));
+        assertTrue(PhoneGlucoseSource.accept(source(3, "8HAB12")));
+        assertEquals(1, new Select().from(BgReading.class).count());
+        assertFalse(Pref.getBooleanDefaultFalse("enable_wearG5"));
+        assertFalse(Pref.getBooleanDefaultFalse("force_wearG5"));
+        assertTrue(Pref.getBooleanDefaultFalse("dual-g6-phone-source"));
+    }
+
+    @Test
+    public void disabledLegacyModeIsUnchangedAndMalformedSourceIsRejected() {
+        reading(145);
+        assertTrue(PhoneGlucoseSource.accept(new DataMap()));
+        assertEquals(1, new Select().from(BgReading.class).count());
+        assertFalse(PhoneGlucoseSource.accept(source(-1, "8HAB12")));
+        assertFalse(PhoneGlucoseSource.accept(source(1, "")));
+        assertEquals(1, new Select().from(BgReading.class).count());
+        DataMap disabled = source(2, "8HAB12");
+        disabled.putBoolean("dual_g6_enabled", false);
+        assertTrue(PhoneGlucoseSource.accept(disabled));
+        assertFalse(Pref.getBooleanDefaultFalse("dual-g6-phone-source"));
+    }
+
+    @Test
+    public void oldUntaggedSensorAndCalibrationPacketsCannotRestorePreviousGlucoseState() {
+        assertTrue(PhoneGlucoseSource.accept(source(1, "8HAB12"), true));
+        assertFalse(PhoneGlucoseSource.accept(new DataMap(), true));
+        assertFalse(PhoneGlucoseSource.accept(null, true));
+        assertFalse(PhoneGlucoseSource.accept(source(0, "8HCD34"), true));
+        assertEquals("8HAB12", PersistentStore.getString("dual-g6-phone-transmitter"));
+        assertTrue(PhoneGlucoseSource.accept(new DataMap(), false));
+    }
+}

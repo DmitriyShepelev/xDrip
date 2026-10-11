@@ -236,6 +236,11 @@ public class CollectionServiceStarter {
     }
 
     private void start(Context context, String collection_method) {
+        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.enabledAtStartup()
+                && !com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.nativeSettings(Pref.getInstance())) {
+            Log.e(TAG, "Two G6 sensors require native phone collection; refusing another data source");
+            return;
+        }
         Log.d(TAG, "start called: " + collection_method);
         this.mContext = context;
         xdrip.checkAppContext(context);
@@ -421,6 +426,7 @@ public class CollectionServiceStarter {
     }
 
     private void startBtG5Service() {
+        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.collectorAllowed()) return;
         // Log.d(TAG,"stopping G5 service");
         // stopG5Service(); // TODO diabled due to multiple service restarts but others may suffer same problems - needs rework
         Log.d(TAG, "starting G5 service");
@@ -431,6 +437,7 @@ public class CollectionServiceStarter {
         } else {
             Ob1G5CollectionService.keep_running = true;
             startServiceCompat(new Intent(this.mContext, Ob1G5CollectionService.class));
+            com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.startSecondary(this.mContext);
         }
         //}
     }

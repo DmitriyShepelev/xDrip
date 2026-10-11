@@ -683,7 +683,8 @@ public class Ob1G5StateMachine {
     public static boolean doGetData(Ob1G5CollectionService parent, RxBleConnection connection) {
         if (connection == null) return false;
         // TODO switch modes depending on conditions as to whether we are using internal
-        final boolean use_g5_internal_alg = Pref.getBooleanDefaultFalse("ob1_g5_use_transmitter_alg");
+        final boolean use_g5_internal_alg = com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.enabledAtStartup()
+                || Pref.getBooleanDefaultFalse("ob1_g5_use_transmitter_alg");
         UserError.Log.d(TAG, use_g5_internal_alg ? ("Requesting Glucose Data " + (usingG6() ? (shortTxId() ? "G7" : "G6") : "G5")) : "Requesting Sensor Data");
 
         if (!use_g5_internal_alg) {
@@ -1157,6 +1158,8 @@ public class Ob1G5StateMachine {
     }
 
     private static void streamCheck(Ob1Work item) {
+        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed()) return;
+        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.enabledAtStartup()) return;
         if (item.streamable()) {
             Inevitable.task("check wear stream", 5000, WatchUpdaterService::checkOb1Queue);
         }
@@ -1251,7 +1254,10 @@ public class Ob1G5StateMachine {
             if (json == null || json.length() == 0) return;
             final Type queueType = new TypeToken<ArrayList<Ob1Work>>() {
             }.getType();
-            final List<Ob1Work> queue = JoH.defaultGsonInstance().fromJson(json, queueType);
+            final List<Ob1Work> queue = new com.google.gson.GsonBuilder()
+                    .excludeFieldsWithoutExposeAnnotation()
+                    .registerTypeAdapter(BaseMessage.class, new NativeCommandDeserializer())
+                    .create().fromJson(json, queueType);
             synchronized (commandQueue) {
                 commandQueue.clear();
                 commandQueue.addAll(queue);
@@ -1259,6 +1265,10 @@ public class Ob1G5StateMachine {
             UserError.Log.d(TAG, "Replaced queue with stream: " + json);
         } catch (Exception e) {
             UserError.Log.d(TAG, "Got error processing queue injection: " + e);
+            if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.enabledAtStartup()) {
+                JoH.showNotification("Native command recovery failed", "Open Sensors and check the pending command",
+                        null, Constants.G5_START_REJECT, false, false, false);
+            }
         }
     }
 
@@ -1324,7 +1334,8 @@ public class Ob1G5StateMachine {
     }
 
     private static boolean acceptCommands() {
-        return DexCollectionType.hasDexcomRaw() && Pref.getBooleanDefaultFalse("ob1_g5_use_transmitter_alg");
+        return com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.collectorAllowed()
+                && DexCollectionType.hasDexcomRaw() && Pref.getBooleanDefaultFalse("ob1_g5_use_transmitter_alg");
     }
 
     // actual limit is something like 20-30 mins but due to propagation delays its too risky to adjust
@@ -1489,6 +1500,7 @@ public class Ob1G5StateMachine {
     }
 
     private static boolean queued(Ob1G5CollectionService parent, RxBleConnection connection) {
+        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.collectorAllowed()) return false;
         if (!commandQueue.isEmpty()) {
             processQueueCommand(parent, connection);
             return true;

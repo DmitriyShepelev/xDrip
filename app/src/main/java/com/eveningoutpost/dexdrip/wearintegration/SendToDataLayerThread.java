@@ -30,6 +30,7 @@ class SendToDataLayerThread extends AsyncTask<DataMap,Void,Void> {
     private static long lastlock = 0;
     private static final boolean testlockup = false; // always false in production
     String path;
+    private final long sourceGeneration = com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.current().generation;
 
     SendToDataLayerThread(String path, GoogleApiClient pGoogleApiClient) {
         this.path = path;
@@ -84,6 +85,14 @@ class SendToDataLayerThread extends AsyncTask<DataMap,Void,Void> {
             for (Node node : nodes.getNodes()) {
                 state = 3;
                 for (DataMap dataMap : params) {
+                    if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed()
+                            || sourceGeneration != com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.current().generation) return;
+                    if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.configuredAtStartup()) {
+                        dataMap.putBoolean("dual_g6_source", true);
+                        dataMap.putBoolean("dual_g6_enabled", com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.enabledAtStartup());
+                        dataMap.putLong("dual_g6_generation", sourceGeneration);
+                        dataMap.putString("dual_g6_transmitter", com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.transmitterId());
+                    }
                     state = 4;
                     PutDataMapRequest putDMR = PutDataMapRequest.create(path);
                     state = 5;

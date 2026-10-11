@@ -253,6 +253,7 @@ public class GcmActivity extends FauxActivity {
     }
 
     private static String sendMessage(final String identity, final String action, final String payload) {
+        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed()) return null;
         checkCease();
         if (cease_all_activity) return null;
         if (identity == null) return null;
@@ -266,6 +267,7 @@ public class GcmActivity extends FauxActivity {
     }
 
     private static String sendMessage(final String identity, final String action, final byte[] bpayload) {
+        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed()) return null;
         checkCease();
         if (cease_all_activity) return null;
         if (identity == null) return null;
@@ -279,6 +281,7 @@ public class GcmActivity extends FauxActivity {
     }
 
     public synchronized static void syncBGReading(BgReading bgReading) {
+        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed()) return;
         if (bgReading == null) {
             UserError.Log.wtf(TAG, "Cannot sync null bgreading - should never occur");
             return;
@@ -713,6 +716,7 @@ public class GcmActivity extends FauxActivity {
     }
 
     private static synchronized String sendMessageNow(String identity, String action, String payload, byte[] bpayload) {
+        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed()) return null;
 
         Log.i(TAG, "Sendmessage called: " + identity + " " + action + " " + payload);
         String msg;
@@ -1075,4 +1079,3 @@ class NewCalibration {
     @Expose
     String uuid;
 }
-

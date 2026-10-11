@@ -169,7 +169,8 @@ public abstract class G5BaseService extends Service {
     }
 
     public static boolean usingG6() {
-        return Pref.getBooleanDefaultFalse("using_g6");
+        return com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.enabledAtStartup()
+                || Pref.getBooleanDefaultFalse("using_g6");
     }
 
     public static void setG6bareBones() {

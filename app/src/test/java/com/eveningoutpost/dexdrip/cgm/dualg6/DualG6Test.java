@@ -1,0 +1,645 @@
+package com.eveningoutpost.dexdrip.cgm.dualg6;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.os.Bundle;
+
+import com.activeandroid.ActiveAndroid;
+import com.activeandroid.Configuration;
+import com.activeandroid.query.Select;
+import com.eveningoutpost.dexdrip.NewDataObserver;
+import com.eveningoutpost.dexdrip.RobolectricTestWithConfig;
+import com.eveningoutpost.dexdrip.g5model.G6CalibrationParameters;
+import com.eveningoutpost.dexdrip.g5model.DexSyncKeeper;
+import com.eveningoutpost.dexdrip.g5model.DexTimeKeeper;
+import com.eveningoutpost.dexdrip.g5model.Ob1G5StateMachine;
+import com.eveningoutpost.dexdrip.models.BgReading;
+import com.eveningoutpost.dexdrip.models.JoH;
+import com.eveningoutpost.dexdrip.models.Sensor;
+import com.eveningoutpost.dexdrip.services.Ob1G5CollectionService;
+import com.eveningoutpost.dexdrip.services.SyncService;
+import com.eveningoutpost.dexdrip.utilitymodels.BgSendQueue;
+import com.eveningoutpost.dexdrip.utilitymodels.BroadcastGlucose;
+import com.eveningoutpost.dexdrip.utilitymodels.Constants;
+import com.eveningoutpost.dexdrip.utilitymodels.Inevitable;
+import com.eveningoutpost.dexdrip.utilitymodels.PersistentStore;
+import com.eveningoutpost.dexdrip.utilitymodels.Pref;
+import com.eveningoutpost.dexdrip.utilitymodels.SensorSendQueue;
+import com.eveningoutpost.dexdrip.utilitymodels.UploaderQueue;
+import com.eveningoutpost.dexdrip.utilitymodels.UploaderTask;
+import com.eveningoutpost.dexdrip.xdrip;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
+
+import java.io.File;
+import java.lang.reflect.Field;
+import java.util.Arrays;
+import java.util.Collection;
+
+import static org.junit.Assert.*;
+
+public class DualG6Test extends RobolectricTestWithConfig {
+    private Context base;
+    private final DualG6.State pair = new DualG6.State(true, "8HAB12", "8HCD34", 0, 1);
+
+    @Before
+    public void profiles() throws Exception {
+        base = RuntimeEnvironment.getApplication();
+        base.deleteDatabase("DualG6.db");
+        base.getSharedPreferences("persist_internal_store", Context.MODE_PRIVATE).edit().clear().commit();
+        base.getSharedPreferences("persist_g6_native_0", Context.MODE_PRIVATE).edit().clear().commit();
+        base.getSharedPreferences("persist_g6_native_1", Context.MODE_PRIVATE).edit().clear().commit();
+        new File(base.getFilesDir(), "dual-g6.json").delete();
+        DualG6.write(base, pair);
+        activate(false);
+        nativePreferences();
+        BgReading.deleteALL();
+        Sensor.deleteAll();
+    }
+
+    @After
+    public void cleanup() throws Exception {
+        Inevitable.kill("NotifySyncBgr-0");
+        Inevitable.kill("check wear stream");
+        clearQueue();
+        ActiveAndroid.dispose();
+        new File(base.getFilesDir(), "dual-g6.json").delete();
+        DualG6.initialize(base, false);
+        xdrip.setContextAlways(base);
+        field(Pref.class, "prefs").set(null, null);
+        field(PersistentStore.class, "prefs").set(null,
+                base.getSharedPreferences("persist_internal_store", Context.MODE_PRIVATE));
+        ActiveAndroid.initialize(base);
+        Pref.getInstance().edit().clear().commit();
+    }
+
+    private Field field(Class<?> type, String name) throws Exception {
+        Field field = type.getDeclaredField(name);
+        field.setAccessible(true);
+        return field;
+    }
+
+    private void clearQueue() throws Exception {
+        ((Collection<?>) field(Ob1G5StateMachine.class, "commandQueue").get(null)).clear();
+        field(Ob1G5StateMachine.class, "backup_loaded").set(null, false);
+        field(Ob1G5CollectionService.class, "transmitterID").set(null, null);
+        Ob1G5CollectionService.lastSensorState = null;
+    }
+
+    // Simulate a fresh JVM by replacing all process-singleton stores. Production
+    // never changes these in a live process; Android starts a separate named JVM.
+    private CollectorContext activate(boolean secondary) throws Exception {
+        ActiveAndroid.dispose();
+        clearQueue();
+        DualG6.initialize(base, secondary);
+        CollectorContext context = new CollectorContext(base);
+        if (secondary) context.prepareSecondaryPreferences();
+        xdrip.setContextAlways(context);
+        field(Pref.class, "prefs").set(null, null);
+        field(PersistentStore.class, "prefs").set(null,
+                context.getSharedPreferences("persist_internal_store", Context.MODE_PRIVATE));
+        field(BroadcastGlucose.class, "lastTimestamp").setLong(null, 0);
+        ActiveAndroid.initialize(new Configuration.Builder(context).setDatabaseName(DualG6.databaseName()).create());
+        return context;
+    }
+
+    private void nativePreferences() {
+        Pref.getInstance().edit().clear().putString("dex_collection_method", "DexcomG5")
+                .putString("dex_txid", "8HAB12").putBoolean("using_g6", true)
+                .putBoolean("use_ob1_g5_collector_service", true)
+                .putBoolean("ob1_g5_use_transmitter_alg", true)
+                .putBoolean("ob1_g5_fallback_to_xdrip", false).commit();
+    }
+
+    private BgReading reading(double value, long time) {
+        Sensor sensor = Sensor.currentSensor();
+        if (sensor == null) sensor = Sensor.create(time - Constants.HOUR_IN_MS);
+        BgReading reading = new BgReading();
+        reading.sensor = sensor;
+        reading.sensor_uuid = sensor.uuid;
+        reading.uuid = java.util.UUID.randomUUID().toString();
+        reading.timestamp = time;
+        reading.calculated_value = value;
+        reading.raw_data = BgReading.SPECIAL_G5_PLACEHOLDER;
+        reading.save();
+        return reading;
+    }
+
+    @Test
+    public void simultaneousNativeReadingsRemainInTheirOwnDatabaseAcrossRoleChanges() throws Exception {
+        long now = JoH.tsl();
+        Sensor.create(now - Constants.HOUR_IN_MS);
+        assertNotNull(BgReading.bgReadingInsertFromG5(111, now));
+        Inevitable.kill("NotifySyncBgr-0");
+        String primarySession = Sensor.currentSensor().uuid;
+        activate(true);
+        assertNull(Sensor.currentSensor());
+        Sensor.create(now - Constants.HOUR_IN_MS);
+        assertNotNull(BgReading.bgReadingInsertFromG5(222, now));
+        Inevitable.kill("NotifySyncBgr-0");
+        String secondarySession = Sensor.currentSensor().uuid;
+        assertNotEquals(primarySession, secondarySession);
+        assertEquals(222, BgReading.last().calculated_value, 0);
+        DualG6.write(base, pair.select(1));
+        activate(false);
+        assertEquals(222, BgReading.last().calculated_value, 0);
+        assertEquals(secondarySession, Sensor.currentSensor().uuid);
+        assertEquals("8HCD34", Ob1G5CollectionService.getTransmitterID());
+        activate(true);
+        assertEquals(111, BgReading.last().calculated_value, 0);
+        assertEquals(primarySession, Sensor.currentSensor().uuid);
+        assertEquals("8HAB12", Ob1G5CollectionService.getTransmitterID());
+    }
+
+    @Test
+    public void sensorCodeAndPendingNativeCommandsFollowProfileNotDefaultRole() throws Exception {
+        G6CalibrationParameters.setCurrentSensorCode("5915");
+        Ob1G5StateMachine.stopSensor();
+        PersistentStore.commit();
+        String primaryQueue = Ob1G5StateMachine.extractQueueJson();
+        assertTrue(primaryQueue.contains("Stop Sensor"));
+        activate(true);
+        assertNull(G6CalibrationParameters.getCurrentSensorCode());
+        Ob1G5StateMachine.restoreQueue();
+        assertEquals("", Ob1G5StateMachine.getFirstQueueItemName());
+        G6CalibrationParameters.setCurrentSensorCode("9759");
+        Ob1G5StateMachine.startSensor(JoH.tsl());
+        PersistentStore.commit();
+        String secondaryQueue = Ob1G5StateMachine.extractQueueJson();
+        assertTrue(secondaryQueue.contains("Start G6 Sensor"));
+        DualG6.write(base, pair.select(1));
+        activate(false);
+        assertEquals("9759", G6CalibrationParameters.getCurrentSensorCode());
+        Ob1G5StateMachine.restoreQueue();
+        assertEquals(secondaryQueue, Ob1G5StateMachine.extractQueueJson());
+        activate(true);
+        assertEquals("5915", G6CalibrationParameters.getCurrentSensorCode());
+        Ob1G5StateMachine.restoreQueue();
+        assertEquals(primaryQueue, Ob1G5StateMachine.extractQueueJson());
+    }
+
+    @Test
+    public void appCredentialsRemainSharedWhileNativeSessionStateIsMigratedOnceAndIsolated() throws Exception {
+        base.getSharedPreferences("persist_internal_store", Context.MODE_PRIVATE).edit()
+                .putString("G6-Current-Sensor-Code", "5915")
+                .putLong("PREF_SENSOR_EXPIRE_ALERTED", 7200000)
+                .putString("oauth-session", "account-token").commit();
+        base.getSharedPreferences("persist_g6_native_0", Context.MODE_PRIVATE).edit().clear().commit();
+        activate(false);
+        assertEquals("5915", G6CalibrationParameters.getCurrentSensorCode());
+        assertEquals(7200000, PersistentStore.getLong("PREF_SENSOR_EXPIRE_ALERTED"));
+        assertEquals("account-token", PersistentStore.getString("oauth-session"));
+        G6CalibrationParameters.setCurrentSensorCode("9759");
+        PersistentStore.commit();
+        activate(true);
+        assertEquals("", PersistentStore.getString("oauth-session"));
+        assertEquals(0, PersistentStore.getLong("PREF_SENSOR_EXPIRE_ALERTED"));
+        G6CalibrationParameters.setCurrentSensorCode("0000");
+        PersistentStore.setLong("PREF_SENSOR_EXPIRE_ALERTED", 3600000);
+        PersistentStore.commit();
+        DualG6.write(base, pair.select(1));
+        activate(false);
+        assertEquals("account-token", PersistentStore.getString("oauth-session"));
+        assertEquals("0000", G6CalibrationParameters.getCurrentSensorCode());
+        assertEquals(3600000, PersistentStore.getLong("PREF_SENSOR_EXPIRE_ALERTED"));
+        activate(true);
+        assertEquals("9759", G6CalibrationParameters.getCurrentSensorCode());
+        assertEquals(7200000, PersistentStore.getLong("PREF_SENSOR_EXPIRE_ALERTED"));
+    }
+
+    @Test
+    public void secondaryReadingCannotScheduleUploadsAlarmsWatchOrLocalBroadcasts() throws Exception {
+        CollectorContext context = activate(true);
+        // Even accidentally enabled outputs must fail closed, not just depend on sanitized prefs.
+        Pref.getInstance().edit().putBoolean("cloud_storage_api_enable", true)
+                .putBoolean("wear_sync", true).putBoolean("broadcast_data_through_intents", true)
+                .putBoolean("plus_follow_master", true).putBoolean("bg_to_speech", true).commit();
+        BgReading reading = reading(123, JoH.tsl());
+        int broadcasts = Shadows.shadowOf(RuntimeEnvironment.getApplication()).getBroadcastIntents().size();
+        BgReading.notifyAndSync(reading);
+        BgSendQueue.handleNewBgReading(reading, "create", context);
+        BroadcastGlucose.sendLocalBroadcast(reading);
+        NewDataObserver.newBgReading(reading, false);
+        assertNull(UploaderQueue.newEntry("create", reading));
+        assertNull(UploaderQueue.newEntryForWatch("create", reading));
+        assertNull(new UploaderTask().doInBackground());
+        SensorSendQueue.addToQueue(Sensor.currentSensor());
+        SyncService.startSyncService(3000);
+        assertEquals(0, new Select().from(UploaderQueue.class).count());
+        assertEquals(0, new Select().from(SensorSendQueue.class).count());
+        assertEquals(broadcasts, Shadows.shadowOf(RuntimeEnvironment.getApplication()).getBroadcastIntents().size());
+        assertNull(context.startService(new Intent(context, SyncService.class)));
+        assertNull(Shadows.shadowOf(RuntimeEnvironment.getApplication()).getNextStartedService());
+    }
+
+    @Test
+    public void selectedDefaultStillQueuesUploadsAndBroadcastsItsOwnNativeReading() {
+        Pref.getInstance().edit().putBoolean("cloud_storage_api_enable", true)
+                .putBoolean("broadcast_data_through_intents", true)
+                .putBoolean("broadcast_data_use_best_glucose", false).commit();
+        BgReading reading = reading(146, JoH.tsl());
+        BgSendQueue.handleNewBgReading(reading, "create", xdrip.getAppContext(), false, true);
+        assertEquals(1, new Select().from(UploaderQueue.class).count());
+        Intent broadcast = Shadows.shadowOf(RuntimeEnvironment.getApplication()).getBroadcastIntents().stream()
+                .filter(intent -> com.eveningoutpost.dexdrip.utilitymodels.Intents.ACTION_NEW_BG_ESTIMATE.equals(intent.getAction()))
+                .findFirst().orElse(null);
+        assertNotNull(broadcast);
+        assertEquals(146, broadcast.getDoubleExtra(
+                com.eveningoutpost.dexdrip.utilitymodels.Intents.EXTRA_BG_ESTIMATE, -1), 0);
+    }
+
+    @Test
+    public void changedDefaultBroadcastsOnlyItsOwnSensorWhileOtherStillCollects() throws Exception {
+        long time = JoH.tsl();
+        reading(111, time);
+        activate(true);
+        reading(222, time);
+        DualG6.write(base, pair.select(1));
+        activate(false);
+        Pref.getInstance().edit().putString("dex_txid", pair.second)
+                .putBoolean("broadcast_data_through_intents", true)
+                .putBoolean("broadcast_data_use_best_glucose", false).commit();
+        assertEquals(222, SensorData.snapshot().getDouble("latestGlucose"), 0);
+        BgSendQueue.handleNewBgReading(BgReading.last(), "create", xdrip.getAppContext(), false, true);
+        Intent sent = Shadows.shadowOf(RuntimeEnvironment.getApplication()).getBroadcastIntents().stream()
+                .filter(intent -> com.eveningoutpost.dexdrip.utilitymodels.Intents.ACTION_NEW_BG_ESTIMATE
+                        .equals(intent.getAction()))
+                .reduce((first, last) -> last).orElse(null);
+        assertNotNull(sent);
+        assertEquals(222, sent.getDoubleExtra(
+                com.eveningoutpost.dexdrip.utilitymodels.Intents.EXTRA_BG_ESTIMATE, -1), 0);
+        activate(true);
+        assertEquals(111, SensorData.snapshot().getDouble("latestGlucose"), 0);
+        assertFalse(DualG6.outputsAllowed());
+        int before = Shadows.shadowOf(RuntimeEnvironment.getApplication()).getBroadcastIntents().size();
+        BgSendQueue.handleNewBgReading(BgReading.last(), "create", xdrip.getAppContext(), false, true);
+        assertEquals(before, Shadows.shadowOf(RuntimeEnvironment.getApplication()).getBroadcastIntents().size());
+    }
+
+    @Test
+    public void incomingWatchReadingsAndCollectorPreferencesCannotChangeNativeProfile() throws Exception {
+        com.eveningoutpost.dexdrip.wearintegration.WatchUpdaterService service =
+                org.robolectric.Robolectric.buildService(
+                        com.eveningoutpost.dexdrip.wearintegration.WatchUpdaterService.class).get();
+        com.google.android.gms.wearable.DataMap data = new com.google.android.gms.wearable.DataMap();
+        data.putBoolean("enable_wearG5", true);
+        data.putBoolean("force_wearG5", true);
+        data.putString("dex_txid", pair.second);
+        java.lang.reflect.Method preferences = service.getClass().getDeclaredMethod("syncPrefData",
+                com.google.android.gms.wearable.DataMap.class);
+        preferences.setAccessible(true);
+        preferences.invoke(service, data);
+        assertFalse(Pref.getBooleanDefaultFalse("enable_wearG5"));
+        assertEquals(pair.first, Pref.getString("dex_txid", ""));
+        java.lang.reflect.Method readings = service.getClass().getDeclaredMethod("syncBgReadingsData",
+                com.google.android.gms.wearable.DataMap.class);
+        readings.setAccessible(true);
+        // A native state packet normally mutates session state before looking for readings.
+        readings.invoke(service, data);
+        assertNull(Ob1G5CollectionService.lastSensorState);
+        assertEquals(0, new Select().from(BgReading.class).count());
+        assertEquals(0, DualG6.current().defaultProfile);
+    }
+
+    @Test
+    public void legacyNativeQueueKeepsCommandIdentityAndStartTimeAfterRecovery() throws Exception {
+        G6CalibrationParameters.setCurrentSensorCode("5915");
+        long now = JoH.tsl();
+        Ob1G5StateMachine.startSensor(now);
+        Ob1G5StateMachine.addCalibration(120, now);
+        com.google.gson.JsonArray old = com.google.gson.JsonParser.parseString(
+                Ob1G5StateMachine.extractQueueJson()).getAsJsonArray();
+        old.get(0).getAsJsonObject().getAsJsonObject("msg").remove("startTime");
+        old.get(0).getAsJsonObject().getAsJsonObject("msg").remove("dexTime");
+        clearQueue();
+        Ob1G5StateMachine.injectQueueJson(old.toString());
+        assertTrue(Ob1G5StateMachine.pendingStart());
+        assertTrue(Ob1G5StateMachine.pendingCalibration());
+        com.google.gson.JsonArray recovered = com.google.gson.JsonParser.parseString(
+                Ob1G5StateMachine.extractQueueJson()).getAsJsonArray();
+        assertEquals(2, recovered.size());
+        assertEquals(now / 1000 * 1000, recovered.get(0).getAsJsonObject()
+                .getAsJsonObject("msg").get("startTime").getAsLong());
+    }
+
+    @Test
+    public void defaultSwitchInvalidatesOldCallbacksAndRequestsBeforeRestart() {
+        Bundle old = DualG6.request(base, pair, 0);
+        assertTrue(DualG6.outputsAllowed());
+        DualG6.validateRequest(old);
+        DualG6.write(base, pair.select(1));
+        assertFalse(DualG6.outputsAllowed());
+        assertFalse(DualG6.collectorAllowed());
+        try {
+            DualG6.validateRequest(old);
+            fail("Stale command could be sent to a different sensor");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("selection changed"));
+        }
+        assertEquals("DexDrip.db", DualG6.databaseName());
+    }
+
+    @Test
+    public void viewingDataNeverChangesDefaultAndMissingDefaultDoesNotUseOtherHistory() throws Exception {
+        reading(100, JoH.tsl() - Constants.MINUTE_IN_MS * 20);
+        Bundle data = SensorData.snapshot();
+        assertTrue(SensorData.stale(data.getLong("latestTime"), JoH.tsl()));
+        activate(true);
+        reading(200, JoH.tsl());
+        assertFalse(SensorData.stale(SensorData.snapshot().getLong("latestTime"), JoH.tsl()));
+        assertEquals(0, DualG6.current().defaultProfile);
+        activate(false);
+        assertEquals(100, SensorData.snapshot().getDouble("latestGlucose"), 0);
+        Sensor.stopSensor();
+        assertEquals(0, SensorData.snapshot().getLong("latestTime"));
+        assertEquals(0, DualG6.current().defaultProfile);
+    }
+
+    @Test
+    public void sensorsScreenRendersBothCurrentValuesAndIndependentGraphs() throws Exception {
+        long now = JoH.tsl();
+        reading(111, now);
+        Bundle first = SensorData.snapshot();
+        activate(true);
+        reading(222, now);
+        Bundle second = SensorData.snapshot();
+        activate(false);
+
+        SensorsActivity activity = org.robolectric.Robolectric.buildActivity(SensorsActivity.class).create().get();
+        java.lang.reflect.Method render = SensorsActivity.class.getDeclaredMethod(
+                "render", int.class, Bundle.class, String.class);
+        render.setAccessible(true);
+        render.invoke(activity, 0, first, null);
+        render.invoke(activity, 1, second, null);
+
+        android.widget.TextView[] readings = (android.widget.TextView[]) field(
+                SensorsActivity.class, "readings").get(activity);
+        lecho.lib.hellocharts.view.LineChartView[] charts =
+                (lecho.lib.hellocharts.view.LineChartView[]) field(SensorsActivity.class, "charts").get(activity);
+        assertTrue(readings[0].getText().toString().contains("111"));
+        assertTrue(readings[1].getText().toString().contains("222"));
+        assertEquals(111, charts[0].getLineChartData().getLines().get(0).getValues().get(0).getY(), 0);
+        assertEquals(222, charts[1].getLineChartData().getLines().get(0).getValues().get(0).getY(), 0);
+        assertEquals(0, DualG6.current().defaultProfile);
+        activity.finish();
+    }
+
+    @Test
+    public void wrongProfileTransmitterOrGenerationCannotIssueNativeSessionCommands() throws Exception {
+        activate(true);
+        Bundle request = DualG6.request(base, pair, 1);
+        request.putString("code", "5915");
+        request.putString("transmitter", pair.first);
+        try {
+            SensorData.command("start", request);
+            fail("Wrong transmitter was accepted");
+        } catch (IllegalStateException expected) { }
+        assertNull(Sensor.currentSensor());
+        assertEquals("", Ob1G5StateMachine.getFirstQueueItemName());
+        request.putString("transmitter", pair.second);
+        request.putString("code", "1234");
+        try {
+            SensorData.command("start", request);
+            fail("Invalid sensor code was accepted");
+        } catch (IllegalArgumentException expected) { }
+        assertNull(Sensor.currentSensor());
+        request.putString("code", "5915");
+        try {
+            SensorData.command("start", request);
+            fail("Unknown transmitter time was accepted as a native start command");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("Connect"));
+        }
+        assertNull(Sensor.currentSensor());
+        assertEquals("", Ob1G5StateMachine.getFirstQueueItemName());
+        DexTimeKeeper.updateAge(pair.second, 86400);
+        DexSyncKeeper.store(pair.second);
+        SensorData.command("start", request);
+        assertNotNull(Sensor.currentSensor());
+        assertEquals("5915", G6CalibrationParameters.getCurrentSensorCode());
+        assertTrue(Ob1G5StateMachine.getFirstQueueItemName().contains("Start G6 Sensor"));
+        try {
+            SensorData.command("start", request);
+            fail("A second start should not replace the active session");
+        } catch (IllegalStateException expected) { }
+    }
+
+    @Test
+    public void stopWithoutAnActiveSessionNeverSendsACommandToTheTransmitter() throws Exception {
+        activate(true);
+        DexTimeKeeper.updateAge(pair.second, 86400);
+        Bundle request = DualG6.request(base, pair, 1);
+        try {
+            SensorData.command("stop", request);
+            fail("A stop was queued without an active session");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("No active sensor"));
+        }
+        assertFalse(Ob1G5StateMachine.pendingStop());
+        assertNull(Sensor.currentSensor());
+    }
+
+    @Test
+    public void calibrationValidationHasNoSideEffectsForInactiveFutureOrOutOfRangeValues() throws Exception {
+        activate(true);
+        Bundle request = DualG6.request(base, pair, 1);
+        request.putInt("glucose", 120);
+        request.putLong("timestamp", JoH.tsl());
+        try {
+            SensorData.command("calibrate", request);
+            fail("Inactive sensor accepted calibration");
+        } catch (IllegalStateException expected) { }
+        Sensor.create(JoH.tsl() - Constants.HOUR_IN_MS);
+        request.putLong("timestamp", JoH.tsl() + 60000);
+        try {
+            SensorData.command("calibrate", request);
+            fail("Future calibration accepted");
+        } catch (IllegalArgumentException expected) { }
+        request.putLong("timestamp", JoH.tsl());
+        request.putInt("glucose", 401);
+        try {
+            SensorData.command("calibrate", request);
+            fail("Out-of-range calibration accepted");
+        } catch (IllegalArgumentException expected) { }
+        assertEquals("", Ob1G5StateMachine.getFirstQueueItemName());
+    }
+
+    @Test
+    public void invalidDefaultAndTransmitterChangesAreRejected() {
+        for (String invalid : Arrays.asList("", "8HAB12", "123", "8H!234", "8HIO12")) {
+            try {
+                new DualG6.State(true, pair.first, invalid, 0, 2);
+                fail("Invalid transmitter accepted: " + invalid);
+            } catch (IllegalArgumentException expected) { }
+        }
+        try {
+            pair.select(0);
+            fail("Selecting current default accepted");
+        } catch (IllegalArgumentException expected) { }
+        try {
+            DualG6.enable("8HEF56");
+            fail("Configured history reassigned to a new transmitter");
+        } catch (IllegalArgumentException expected) { }
+        Pref.setBoolean("ob1_g5_fallback_to_xdrip", true);
+        try {
+            DualG6.enable(pair.second);
+            fail("Fallback mode accepted");
+        } catch (IllegalStateException expected) { }
+        Pref.setBoolean("using_g6", false);
+        Pref.setBoolean("ob1_g5_use_transmitter_alg", false);
+        assertTrue(Ob1G5CollectionService.usingNativeMode());
+        assertTrue(Ob1G5CollectionService.usingG6());
+        assertFalse(Ob1G5CollectionService.fallbackToXdripAlgorithm());
+    }
+
+    @Test
+    public void disablingRetainsExplicitDefaultAndSingleSensorDatabaseAcrossRestart() throws Exception {
+        DualG6.write(base, pair.select(1));
+        activate(false);
+        reading(177, JoH.tsl());
+        DualG6.write(base, new DualG6.State(false, pair.first, pair.second, 1, 3));
+        assertFalse(DualG6.outputsAllowed());
+        activate(false);
+        assertTrue(DualG6.outputsAllowed());
+        assertFalse(DualG6.enabledAtStartup());
+        assertEquals(177, BgReading.last().calculated_value, 0);
+        activate(true);
+        assertFalse(DualG6.collectorAllowed());
+        assertFalse(DualG6.outputsAllowed());
+    }
+
+    @Test
+    public void firstRunIsDisabledAndPreservesLegacyStores() {
+        new File(base.getFilesDir(), "dual-g6.json").delete();
+        DualG6.initialize(base, false);
+        assertFalse(DualG6.current().enabled);
+        assertEquals("DexDrip.db", DualG6.databaseName());
+        assertEquals("persist_internal_store", DualG6.persistentStoreName());
+        assertTrue(DualG6.outputsAllowed());
+        assertEquals(0, DualG6.current().generation);
+    }
+
+    @Test
+    public void unidentifiedProcessCannotBecomeTheOutputProducingDefault() {
+        assertFalse(DualG6.secondaryProcessName("com.eveningoutpost.dexdrip",
+                "com.eveningoutpost.dexdrip"));
+        assertTrue(DualG6.secondaryProcessName("com.eveningoutpost.dexdrip:dual_g6",
+                "com.eveningoutpost.dexdrip"));
+        for (String name : Arrays.asList(null, "", "other.app:dual_g6")) {
+            try {
+                DualG6.secondaryProcessName(name, "com.eveningoutpost.dexdrip");
+                fail("Unknown process was allowed to produce glucose outputs");
+            } catch (IllegalStateException expected) {
+                assertTrue(expected.getMessage().contains("Cannot identify"));
+            }
+        }
+    }
+
+    @Test
+    public void glucoseAlertDefinitionsFollowDefaultWithoutMovingGlucoseHistory() throws Exception {
+        com.eveningoutpost.dexdrip.models.AlertType alert = new com.eveningoutpost.dexdrip.models.AlertType();
+        alert.uuid = "dual-g6-low";
+        alert.name = "Configured low alert";
+        alert.threshold = 85;
+        alert.active = true;
+        alert.all_day = true;
+        alert.vibrate = true;
+        alert.save();
+        reading(110, JoH.tsl());
+        com.eveningoutpost.dexdrip.models.AlertType.toSettings(xdrip.getAppContext());
+        DualG6.write(base, pair.select(1));
+        activate(false);
+        com.eveningoutpost.dexdrip.models.AlertType.fromSettings(xdrip.getAppContext());
+        com.eveningoutpost.dexdrip.models.AlertType restored =
+                com.eveningoutpost.dexdrip.models.AlertType.get_alert("dual-g6-low");
+        assertNotNull(restored);
+        assertTrue(restored.active);
+        assertTrue(restored.vibrate);
+        assertEquals(85, restored.threshold, 0);
+        assertNull(BgReading.last());
+    }
+
+    @Test
+    public void databaseResetCannotReopenOtherProfilesHistory() throws Exception {
+        DualG6.write(base, pair.select(1));
+        activate(false);
+        reading(199, JoH.tsl());
+        JoH.fullDatabaseReset();
+        assertEquals(199, BgReading.last().calculated_value, 0);
+        assertTrue(ActiveAndroid.getDatabase().getPath().endsWith("DualG6.db"));
+    }
+
+    @Test
+    public void restoringASingleProfileCannotOverwriteAnActiveDualCollectorDatabase() throws Exception {
+        reading(133, JoH.tsl());
+        assertTrue(com.eveningoutpost.dexdrip.utils.DatabaseUtil.loadSql(base, "missing.sqlite")
+                .contains("Disable"));
+        com.eveningoutpost.dexdrip.cloud.backup.BackupMetaData metadata =
+                new com.eveningoutpost.dexdrip.cloud.backup.BackupMetaData();
+        assertFalse(com.eveningoutpost.dexdrip.cloud.backup.Backup.restoreBackFromInputStream(
+                new java.io.ByteArrayInputStream(new byte[0]), metadata));
+        assertNotNull(metadata.exception);
+        assertEquals(133, BgReading.last().calculated_value, 0);
+        assertTrue(DualG6.current().enabled);
+    }
+
+    @Test
+    public void collectorsAndProvidersAreDeclaredPrivateInDifferentAndroidProcesses() throws Exception {
+        android.content.pm.PackageManager manager = base.getPackageManager();
+        android.content.pm.ServiceInfo service = manager.getServiceInfo(
+                new android.content.ComponentName(base, SecondaryG6Service.class), 0);
+        android.content.pm.ProviderInfo provider = manager.getProviderInfo(
+                new android.content.ComponentName(base, SecondaryProvider.class), 0);
+        android.content.pm.ProviderInfo main = manager.getProviderInfo(
+                new android.content.ComponentName(base, ProfileProvider.class), 0);
+        assertFalse(service.exported);
+        assertFalse(provider.exported);
+        assertFalse(main.exported);
+        assertTrue(service.processName.endsWith(DualG6.PROCESS_SUFFIX));
+        assertEquals(service.processName, provider.processName);
+        assertNotEquals(main.processName, provider.processName);
+        assertNotEquals(main.authority, provider.authority);
+        assertEquals(base.getPackageName(), main.authority);
+        assertEquals(base.getPackageName() + ".dualg6", provider.authority);
+    }
+
+    @Test
+    public void secondaryForegroundNotificationIsSilentAndTargetsOnlySensorsDashboard() throws Exception {
+        activate(true);
+        org.robolectric.android.controller.ServiceController<SecondaryG6Service> controller =
+                org.robolectric.Robolectric.buildService(SecondaryG6Service.class).create();
+        try {
+            android.app.Notification notification = Shadows.shadowOf(controller.get()).getLastForegroundNotification();
+            assertNotEquals(com.eveningoutpost.dexdrip.utilitymodels.Notifications.ongoingNotificationId,
+                    Shadows.shadowOf(controller.get()).getLastForegroundNotificationId());
+            assertNotNull(notification);
+            assertEquals(SensorsActivity.class.getName(),
+                    Shadows.shadowOf(notification.contentIntent).getSavedIntent().getComponent().getClassName());
+            android.app.NotificationChannel channel = base.getSystemService(android.app.NotificationManager.class)
+                    .getNotificationChannel(notification.getChannelId());
+            assertNotNull(channel);
+            assertNull(channel.getSound());
+            assertFalse(channel.shouldVibrate());
+        } finally {
+            controller.destroy();
+        }
+    }
+
+    @Test
+    public void graphLinesBreakAtMissingReadingsSessionBoundariesAndOutOfOrderTimes() {
+        long minute = Constants.MINUTE_IN_MS;
+        long[] times = {minute, 6 * minute, 26 * minute, 31 * minute, 36 * minute, 35 * minute};
+        String[] sessions = {"a", "a", "a", "b", "b", "b"};
+        assertEquals(Arrays.asList(Arrays.asList(0, 1), Arrays.asList(2),
+                Arrays.asList(3, 4), Arrays.asList(5)), SensorData.segments(times, sessions));
+        assertTrue(SensorData.stale(0, minute));
+        assertTrue(SensorData.stale(2 * minute, minute));
+        assertFalse(SensorData.stale(minute, 11 * minute));
+        assertTrue(SensorData.stale(minute, 13 * minute));
+    }
+}

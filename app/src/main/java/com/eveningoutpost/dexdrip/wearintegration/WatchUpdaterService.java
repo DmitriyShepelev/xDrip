@@ -255,6 +255,10 @@ public class WatchUpdaterService extends WearableListenerService implements
     }
 
     private void syncPrefData(DataMap dataMap) {
+        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.enabledAtStartup()) {
+            // A watch cannot change the selected transmitter or take over either collector.
+            return;
+        }
         boolean enable_wearG5 = dataMap.getBoolean("enable_wearG5", false);
         boolean force_wearG5 = dataMap.getBoolean("force_wearG5", false);
         String node_wearG5 = dataMap.getString("node_wearG5", "");
@@ -366,6 +370,7 @@ public class WatchUpdaterService extends WearableListenerService implements
     }
 
     private synchronized void syncBgReadingsData(DataMap dataMap) {
+        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.enabledAtStartup()) return;
         Log.d(TAG, "sync-precalculated-bg-readings-Data");
 
         final int calibration_state = dataMap.getInt("native_calibration_state", 0);
@@ -438,6 +443,7 @@ public class WatchUpdaterService extends WearableListenerService implements
     }
 
     private synchronized void syncTransmitterData(DataMap dataMap, boolean bBenchmark) {//KS
+        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.enabledAtStartup()) return;
         Log.d(TAG, "syncTransmitterData");
 
         ArrayList<DataMap> entries = dataMap.getDataMapArrayList("entries");

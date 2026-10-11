@@ -1007,7 +1007,8 @@ public class JoH {
         try {
             clearCache();
             ActiveAndroid.dispose();
-            ActiveAndroid.initialize(xdrip.getAppContext());
+            ActiveAndroid.initialize(new com.activeandroid.Configuration.Builder(xdrip.getAppContext())
+                    .setDatabaseName(com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.databaseName()).create());
         } catch (Exception e) {
             Log.e(TAG,"Error restarting active android db");
         }
@@ -1593,6 +1594,7 @@ public class JoH {
     }
 
     public static void cancelNotification(int notificationId) {
+        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.isSecondary()) return;
         try {
             final NotificationManager mNotifyMgr = (NotificationManager) xdrip.getAppContext().getSystemService(Context.NOTIFICATION_SERVICE);
             mNotifyMgr.cancel(notificationId);
@@ -1618,6 +1620,11 @@ public class JoH {
     }
 
     public static void showNotification(String title, String content, PendingIntent intent, int notificationId, String channelId, boolean sound, boolean vibrate, PendingIntent deleteIntent, Uri sound_uri, String bigmsg, boolean highPriority) {
+        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.isSecondary()) {
+            com.eveningoutpost.dexdrip.cgm.dualg6.SecondaryG6Service.notice(title + ": " + content);
+            return;
+        }
+        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed()) return;
         if (channelId == null) {
             channelId = GENERAL_CHANNEL;
         }
@@ -1967,6 +1974,7 @@ public class JoH {
     }
 
     public synchronized static void restartBluetooth(final Context context, final int startInMs) {
+        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.enabledAtStartup()) return;
         new Thread() {
             @Override
             public void run() {

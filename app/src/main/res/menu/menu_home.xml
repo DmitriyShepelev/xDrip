@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/dual_g6_sensors"
+        android:title="@string/dual_g6_title"
+        android:onClick="showSensors"
+        android:showAsAction="never"/>
     <item android:id="@+id/showhelp"
         android:title="@string/show_help"
         android:checkable="false"

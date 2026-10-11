@@ -1384,6 +1384,7 @@ public class BgReading extends Model implements ShareUploadableBg {
 
 
     public static void notifyAndSync(final BgReading bgr) {
+        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed()) return;
         final boolean recent = bgr.isCurrent();
         if (recent) {
             Notifications.start(); // may not be needed as this is duplicated in handleNewBgReading

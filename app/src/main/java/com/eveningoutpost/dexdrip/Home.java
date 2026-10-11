@@ -3246,6 +3246,12 @@ public class Home extends ActivityWithMenu implements ActivityCompat.OnRequestPe
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         getMenuInflater().inflate(R.menu.menu_home, menu);
+        menu.findItem(R.id.dual_g6_sensors).setVisible(
+                com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.current().enabled
+                        || Ob1G5CollectionService.usingG6());
+        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.current().enabled && getSupportActionBar() != null) {
+            getSupportActionBar().setSubtitle(getString(R.string.dual_g6_default_option, getTransmitterID()));
+        }
 
         //wear integration
         if (!Pref.getBoolean("wear_sync", false)) {
@@ -3280,6 +3286,10 @@ public class Home extends ActivityWithMenu implements ActivityCompat.OnRequestPe
         }
 
         return super.onCreateOptionsMenu(menu);
+    }
+
+    public void showSensors(MenuItem item) {
+        startActivity(new Intent(this, com.eveningoutpost.dexdrip.cgm.dualg6.SensorsActivity.class));
     }
 
     @Override

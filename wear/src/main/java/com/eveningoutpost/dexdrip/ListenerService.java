@@ -1069,6 +1069,7 @@ public class ListenerService extends WearableListenerService implements GoogleAp
         for (DataEvent event : dataEvents) {
             if (event.getType() == DataEvent.TYPE_CHANGED) {
                 final String path = event.getDataItem().getUri().getPath();
+                dataMap = null;
 
                 if (!path.startsWith(WEARABLE_APK_DELIVERY)) {
                     try {
@@ -1079,6 +1080,17 @@ public class ListenerService extends WearableListenerService implements GoogleAp
                 }
 
                 Log.d(TAG, "onDataChanged top path=" + path + " DataMap=" + dataMap);
+                final boolean glucoseState = path.equals(WEARABLE_DATA_PATH)
+                        || path.equals(WEARABLE_BG_DATA_PATH)
+                        || path.equals(WEARABLE_SENSOR_DATA_PATH)
+                        || path.equals(WEARABLE_CALIBRATION_DATA_PATH)
+                        || path.equals(WEARABLE_ACTIVEBTDEVICE_DATA_PATH)
+                        || path.equals(WEARABLE_PREF_DATA_PATH)
+                        || path.equals(WEARABLE_G5_QUEUE_PATH);
+                if (!com.eveningoutpost.dexdrip.utilitymodels.PhoneGlucoseSource.accept(dataMap, glucoseState)) {
+                    Log.d(TAG, "Ignoring data from a previous phone glucose source");
+                    continue;
+                }
                 if (path.equals(OPEN_SETTINGS)) {
                     //TODO: OpenSettings
                     JoH.startActivity(NWPreferences.class);
@@ -1567,6 +1579,7 @@ public class ListenerService extends WearableListenerService implements GoogleAp
     }
 
     private boolean resetDataToLatest(DataMap dataMap, Context context) {//KS
+        if (Pref.getBooleanDefaultFalse("dual-g6-phone-source")) return false;
         if (dataMap != null) {
             Double dmTimestamp = dataMap.getDouble("timestamp");
             Log.d(TAG, "resetDataToLatest dataMap.datetime=" + JoH.dateTimeText(dmTimestamp.longValue()) + " dataMap.sgvDouble=" + dataMap.getDouble("sgvDouble"));

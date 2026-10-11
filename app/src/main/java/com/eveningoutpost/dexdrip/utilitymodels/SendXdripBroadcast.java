@@ -15,6 +15,7 @@ import static com.eveningoutpost.dexdrip.xdrip.getAppContext;
 public class SendXdripBroadcast {
 
     public static void send(final Intent intent, final Bundle bundle) {
+        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed()) return;
         if (bundle != null) intent.putExtras(bundle);
         intent.addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES);
 

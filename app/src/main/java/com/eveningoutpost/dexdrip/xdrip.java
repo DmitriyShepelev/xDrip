@@ -62,6 +62,21 @@ public class xdrip extends Application {
     public static boolean useBF = false;
     private static Boolean isRunningTestCache;
 
+    @Override
+    protected void attachBaseContext(Context base) {
+        com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.initialize(base,
+                com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.isSecondaryProcess(base));
+        com.eveningoutpost.dexdrip.cgm.dualg6.CollectorContext collectorContext =
+                new com.eveningoutpost.dexdrip.cgm.dualg6.CollectorContext(base);
+        super.attachBaseContext(collectorContext);
+        context = collectorContext;
+        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.isSecondary()) {
+            collectorContext.prepareSecondaryPreferences();
+        } else {
+            com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.prepareMainPreferences(base);
+        }
+    }
+
     public static void setContext(final Context context) {
         if (context == null) return;
         if (xdrip.context == null) {
@@ -82,6 +97,11 @@ public class xdrip extends Application {
         xdrip.context = getApplicationContext();
         super.onCreate();
         JodaTimeAndroid.init(this);
+        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.isSecondary()) {
+            executor = new PlusAsyncExecutor();
+            com.eveningoutpost.dexdrip.models.BgReading.updateDB();
+            return;
+        }
         try {
             if (PreferenceManager.getDefaultSharedPreferences(xdrip.context).getBoolean("enable_crashlytics", true)) {
                 SentryCrashReporting.start(this);

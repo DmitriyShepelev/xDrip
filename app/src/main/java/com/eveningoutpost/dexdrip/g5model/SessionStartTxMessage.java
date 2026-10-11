@@ -14,8 +14,10 @@ public class SessionStartTxMessage extends BaseMessage {
 
     final byte opcode = 0x26;
     @Getter
+    @com.google.gson.annotations.Expose
     private final long startTime;
     @Getter
+    @com.google.gson.annotations.Expose
     private final int dexTime;
 
     public SessionStartTxMessage(int dexTime) {

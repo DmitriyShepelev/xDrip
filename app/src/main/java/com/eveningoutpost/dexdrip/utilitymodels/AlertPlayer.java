@@ -177,6 +177,7 @@ public class AlertPlayer {
     }
 
     public synchronized  void startAlert(Context ctx, boolean trendingToAlertEnd, AlertType newAlert, String bgValue , boolean start_snoozed)  {
+        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed()) return;
         Log.d(TAG, "startAlert called, Threadid " + Thread.currentThread().getId());
         if (trendingToAlertEnd) {
             Log.d(TAG, "startAlert: This alert is trending to it's end will not do anything");
@@ -299,6 +300,7 @@ public class AlertPlayer {
     // Check the state and alarm if needed
     public void ClockTick(Context ctx, boolean trendingToAlertEnd, String bgValue)
     {
+        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed()) return;
         if (trendingToAlertEnd) {
             Log.d(TAG,"ClockTick: This alert is trending to it's end will not do anything");
             return;

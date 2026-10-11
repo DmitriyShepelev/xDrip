@@ -132,6 +132,7 @@ public class Notifications extends IntentService {
 
     @Override
     protected void onHandleIntent(Intent intent) {
+        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed()) return;
 
         final PowerManager.WakeLock wl = JoH.getWakeLock("NotificationsService", 60000);
 

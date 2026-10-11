@@ -1,5 +1,49 @@
 # Quick Start
 
+### Two native Dexcom G6 sensors in one phone APK
+
+This is opt-in and disabled by default. With **G6**, **OB1 collector**, and
+**native transmitter algorithm** selected (xDrip algorithm fallback and watch
+collection disabled), open the Home menu's **Sensors (two native G6)** screen.
+Enable two-transmitter collection and enter the other six-character transmitter
+ID. Each transmitter needs its own sensor; this is not two readings from one
+transmitter. Both Bluetooth collectors run inside this APK in separate Android
+processes, with separate databases, session state and persistent command queues.
+No data is obtained from a second app.
+
+Stop collection in any other app connected to either transmitter yourself.
+Grant xDrip the usual Bluetooth/location and background-running permissions.
+The history-only collector has a separate, silent ongoing notification;
+accept/reject messages appear there and on the Sensors screen.
+
+The single **Default** selector controls all glucose outputs: alarms, speech,
+uploads, AndroidAPS/local broadcasts, calibration screens and watch sync.
+Changing the default, enabling or disabling the feature briefly restarts xDrip
+and both collectors. Check the selected source and its current reading after
+restart. There is **no automatic fallback**, averaging or substitution if the
+default is stale, warming up, stopped or unavailable.
+
+Both current readings and separate 24-hour graphs are available on the Sensors
+screen. Graph interaction never changes the default. Gaps and session boundaries
+break graph lines. Native session start (including the printed G6 code or `0000`),
+stop and fingerstick calibration controls explicitly name the target transmitter;
+commands wait for its next connection and normal G6 warmup still applies.
+Transmitter IDs cannot be reassigned to another configured history.
+
+Disabling stops the other collector and retains both histories; single-sensor
+operation continues with the last explicitly selected default. Existing remote
+uploads may retain readings previously delivered from another default. Matching
+Wear builds replace only watch glucose/calibration history when the source changes
+and reject delayed packets from the old source; treatments and settings remain.
+Older Wear builds require a manual glucose-history reset after changing default.
+Inbound watch glucose and collector-takeover requests are ignored in two-G6 mode.
+Local histories are never merged.
+This feature does not install or update phone/watch apps.
+Legacy database/cloud backups export only the selected profile, not both
+histories or the native session-state/pair-configuration files. Keep separate
+exports for each profile. Database restores are blocked while two-G6 collection
+is enabled; never use a single-profile backup to replace the other profile.
+
 ### Updating a customized installation
 
 Rebase the fork's custom commits onto the latest `NightscoutFoundation/xDrip`

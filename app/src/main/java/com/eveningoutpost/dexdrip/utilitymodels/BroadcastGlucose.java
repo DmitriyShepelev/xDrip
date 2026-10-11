@@ -36,6 +36,7 @@ public class BroadcastGlucose {
     private static boolean usingG6OrG7 = false;
 
     public static void sendLocalBroadcast(final BgReading bgReading) {
+        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed()) return;
         if (SendXdripBroadcast.enabled()) {
             final Bundle bundle = new Bundle();
             if (bgReading != null) {
