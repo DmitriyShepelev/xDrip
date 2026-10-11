@@ -37,9 +37,14 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.lang.reflect.Field;
+import java.nio.channels.OverlappingFileLockException;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.Assert.*;
 
@@ -395,6 +400,54 @@ public class DualG6Test extends RobolectricTestWithConfig {
     }
 
     @Test
+    public void defaultSwitchWaitsForNativeCommandMutationsAndStaleCommandsCannotAlterState() throws Exception {
+        Bundle request = DualG6.request(base, pair, 0);
+        CountDownLatch attemptingSwitch = new CountDownLatch(1);
+        CountDownLatch switchFinished = new CountDownLatch(1);
+        AtomicReference<Throwable> switchError = new AtomicReference<>();
+        Thread switcher = new Thread(() -> {
+            attemptingSwitch.countDown();
+            try {
+                DualG6.write(base, pair.select(1));
+            } catch (Throwable error) {
+                switchError.set(error);
+            } finally {
+                switchFinished.countDown();
+            }
+        });
+        DualG6.withValidatedRequest(request, () -> {
+            switcher.start();
+            try {
+                assertTrue(attemptingSwitch.await(5, TimeUnit.SECONDS));
+                assertFalse(switchFinished.await(200, TimeUnit.MILLISECONDS));
+                try (FileOutputStream otherProcess = new FileOutputStream(
+                        new File(base.getFilesDir(), "dual-g6.lock"), true)) {
+                    try {
+                        otherProcess.getChannel().tryLock();
+                        fail("The configuration lock was released during the command");
+                    } catch (OverlappingFileLockException expected) { }
+                }
+            } catch (Exception error) {
+                throw new AssertionError(error);
+            }
+            G6CalibrationParameters.setCurrentSensorCode("5915");
+        });
+        switcher.join(5000);
+        assertFalse(switcher.isAlive());
+        assertNull(switchError.get());
+        assertEquals("5915", G6CalibrationParameters.getCurrentSensorCode());
+        request.putString("code", "9759");
+        try {
+            SensorData.command("start", request);
+            fail("Old profile command mutated sensor state after the switch");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("selection changed"));
+        }
+        assertNull(Sensor.currentSensor());
+        assertEquals("5915", G6CalibrationParameters.getCurrentSensorCode());
+    }
+
+    @Test
     public void viewingDataNeverChangesDefaultAndMissingDefaultDoesNotUseOtherHistory() throws Exception {
         reading(100, JoH.tsl() - Constants.MINUTE_IN_MS * 20);
         Bundle data = SensorData.snapshot();
@@ -520,6 +573,24 @@ public class DualG6Test extends RobolectricTestWithConfig {
     }
 
     @Test
+    public void calibrationRangeUsesTheRoundedValueSentToTheTransmitter() {
+        assertEquals(40, SensorsActivity.calibrationMgdl("2.2", true));
+        assertEquals(400, SensorsActivity.calibrationMgdl("22.2", true));
+        assertEquals(40, SensorsActivity.calibrationMgdl("39.5", false));
+        assertEquals(400, SensorsActivity.calibrationMgdl("400.49", false));
+        for (String value : Arrays.asList("2.19", "22.24", "-1", "NaN", "Infinity", "")) {
+            try {
+                SensorsActivity.calibrationMgdl(value, true);
+                fail("Invalid fingerstick was accepted: " + value);
+            } catch (NumberFormatException expected) { }
+        }
+        try {
+            SensorsActivity.calibrationMgdl("400.5", false);
+            fail("A rounded value over 400 mg/dL was accepted");
+        } catch (NumberFormatException expected) { }
+    }
+
+    @Test
     public void invalidDefaultAndTransmitterChangesAreRejected() {
         for (String invalid : Arrays.asList("", "8HAB12", "123", "8H!234", "8HIO12")) {
             try {
@@ -605,24 +676,19 @@ public class DualG6Test extends RobolectricTestWithConfig {
         assertTrue(DualG6.outputsAllowed());
         assertEquals(0, DualG6.current().generation);
         String epoch = DualG6.phoneEpoch();
-        long created = DualG6.phoneEpochCreated();
         DualG6.initialize(base, false);
         assertEquals(epoch, DualG6.phoneEpoch());
-        assertEquals(created, DualG6.phoneEpochCreated());
         base.getSharedPreferences("dual_g6_phone_epoch", Context.MODE_PRIVATE).edit().clear().commit();
         DualG6.initialize(base, false);
         assertNotEquals(epoch, DualG6.phoneEpoch());
-        assertTrue(DualG6.phoneEpochCreated() > 0);
     }
 
     @Test
     public void losingThePairConfigurationRotatesPhoneEpochWithoutReusingOldGeneration() {
         String original = DualG6.phoneEpoch();
-        long oldCreated = DualG6.phoneEpochCreated();
         new File(base.getFilesDir(), "dual-g6.json").delete();
         DualG6.initialize(base, false);
         assertNotEquals(original, DualG6.phoneEpoch());
-        assertTrue(DualG6.phoneEpochCreated() > oldCreated);
         String replacement = DualG6.phoneEpoch();
         DualG6.initialize(base, true);
         try {

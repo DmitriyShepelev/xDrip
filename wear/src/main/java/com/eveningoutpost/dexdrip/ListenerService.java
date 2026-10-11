@@ -1087,7 +1087,8 @@ public class ListenerService extends WearableListenerService implements GoogleAp
                         || path.equals(WEARABLE_ACTIVEBTDEVICE_DATA_PATH)
                         || path.equals(WEARABLE_PREF_DATA_PATH)
                         || path.equals(WEARABLE_G5_QUEUE_PATH);
-                if (!com.eveningoutpost.dexdrip.utilitymodels.PhoneGlucoseSource.accept(dataMap, glucoseState)) {
+                if (!com.eveningoutpost.dexdrip.utilitymodels.PhoneGlucoseSource.accept(
+                        dataMap, glucoseState, event.getDataItem().getUri().getHost())) {
                     Log.d(TAG, "Ignoring data from a previous phone glucose source");
                     continue;
                 }

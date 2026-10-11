@@ -43,7 +43,7 @@ public final class DualG6 {
     private static SharedPreferences.OnSharedPreferenceChangeListener transmitterGuard;
     private static SharedPreferences guardedPreferences;
     private static String phoneEpoch;
-    private static long phoneEpochCreated;
+    private static final ThreadLocal<State> lockedState = new ThreadLocal<>();
 
     private DualG6() { }
 
@@ -100,18 +100,15 @@ public final class DualG6 {
         startup = read(context);
         if (isSecondary) {
             phoneEpoch = null;
-            phoneEpochCreated = 0;
             return;
         }
         SharedPreferences prefs = context.getSharedPreferences("dual_g6_phone_epoch", Context.MODE_PRIVATE);
         String epoch = prefs.getString("id", "");
-        long created = prefs.getLong("created", 0);
         boolean configured = !startup.first.isEmpty();
         boolean lostPair = !configured && prefs.getBoolean("configured_seen", false);
-        if (lostPair || epoch.isEmpty() && created == 0) {
+        if (lostPair || epoch.isEmpty()) {
             epoch = java.util.UUID.randomUUID().toString();
-            created = Math.max(System.currentTimeMillis(), created + 1);
-            if (!prefs.edit().putString("id", epoch).putLong("created", created)
+            if (!prefs.edit().putString("id", epoch)
                     .putBoolean("configured_seen", configured).commit()) {
                 throw new IllegalStateException("Cannot save phone glucose source identity");
             }
@@ -119,11 +116,10 @@ public final class DualG6 {
                 && !prefs.edit().putBoolean("configured_seen", true).commit()) {
             throw new IllegalStateException("Cannot record configured glucose source identity");
         }
-        if (!validEpoch(epoch) || created <= 0) {
+        if (!validEpoch(epoch)) {
             throw new IllegalStateException("Invalid phone glucose source identity");
         }
         phoneEpoch = epoch;
-        phoneEpochCreated = created;
     }
 
     public static boolean validEpoch(String epoch) {
@@ -137,11 +133,6 @@ public final class DualG6 {
     public static String phoneEpoch() {
         if (phoneEpoch == null) throw new IllegalStateException("Phone glucose source identity is unavailable");
         return phoneEpoch;
-    }
-
-    public static long phoneEpochCreated() {
-        if (phoneEpochCreated <= 0) throw new IllegalStateException("Phone glucose source identity is unavailable");
-        return phoneEpochCreated;
     }
 
     public static boolean isSecondaryProcess(Context context) {
@@ -168,7 +159,8 @@ public final class DualG6 {
     }
 
     public static State current() {
-        return read(storage == null ? xdrip.getAppContext() : storage);
+        State state = lockedState.get();
+        return state != null ? state : read(storage == null ? xdrip.getAppContext() : storage);
     }
 
     public static int profile() {
@@ -260,14 +252,41 @@ public final class DualG6 {
         AtomicFile file = file(context);
         try (FileOutputStream lockFile = new FileOutputStream(new File(context.getFilesDir(), "dual-g6.lock"), true);
              FileLock ignored = lockFile.getChannel().lock()) {
-            if (!file.getBaseFile().exists() && !new File(file.getBaseFile().getPath() + ".bak").exists()) {
-                return new State(false, "", "", 0, 0);
-            }
-            JSONObject json = new JSONObject(new String(file.readFully(), StandardCharsets.UTF_8));
-            return new State(json.getBoolean("enabled"), json.getString("first"), json.getString("second"),
-                    json.getInt("default"), json.getLong("generation"));
+            return readLocked(file);
         } catch (IOException | JSONException | IllegalArgumentException e) {
             throw new IllegalStateException("Cannot read sensor configuration; collection is stopped", e);
+        }
+    }
+
+    private static State readLocked(AtomicFile file) throws IOException, JSONException {
+        if (!file.getBaseFile().exists() && !new File(file.getBaseFile().getPath() + ".bak").exists()) {
+            return new State(false, "", "", 0, 0);
+        }
+        JSONObject json = new JSONObject(new String(file.readFully(), StandardCharsets.UTF_8));
+        return new State(json.getBoolean("enabled"), json.getString("first"), json.getString("second"),
+                json.getInt("default"), json.getLong("generation"));
+    }
+
+    public static synchronized void withValidatedRequest(Bundle request, Runnable command) {
+        Context context = storage == null ? xdrip.getAppContext() : storage;
+        AtomicFile file = file(context);
+        try (FileOutputStream lockFile = new FileOutputStream(new File(context.getFilesDir(), "dual-g6.lock"), true);
+             FileLock ignored = lockFile.getChannel().lock()) {
+            State state;
+            try {
+                state = readLocked(file);
+            } catch (JSONException | IllegalArgumentException e) {
+                throw new IllegalStateException("Cannot read sensor configuration; collection is stopped", e);
+            }
+            lockedState.set(state);
+            try {
+                validateRequest(request);
+                command.run();
+            } finally {
+                lockedState.remove();
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException("Cannot lock sensor configuration; command not sent", e);
         }
     }
 

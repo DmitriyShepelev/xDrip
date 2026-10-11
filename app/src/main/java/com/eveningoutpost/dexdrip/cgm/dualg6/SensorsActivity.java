@@ -191,11 +191,7 @@ public final class SensorsActivity extends BaseAppCompatActivity {
         if ("start".equals(operation)) request.putString("code", value);
         if ("calibrate".equals(operation)) {
             try {
-                double entered = Double.parseDouble(value);
-                if (!Double.isFinite(entered)) throw new NumberFormatException();
-                double mgdl = entered * ("mmol".equals(Pref.getString("units", "mgdl")) ? Constants.MMOLL_TO_MGDL : 1);
-                if (mgdl < 40 || mgdl > 400) throw new NumberFormatException();
-                request.putInt("glucose", (int) Math.round(mgdl));
+                request.putInt("glucose", calibrationMgdl(value, "mmol".equals(Pref.getString("units", "mgdl"))));
                 request.putLong("timestamp", JoH.tsl());
             } catch (NumberFormatException e) {
                 error(new IllegalArgumentException(getString(R.string.dual_g6_calibration_help)));
@@ -217,6 +213,15 @@ public final class SensorsActivity extends BaseAppCompatActivity {
                 handler.post(() -> error(e));
             }
         });
+    }
+
+    static int calibrationMgdl(String value, boolean mmol) {
+        double entered = Double.parseDouble(value);
+        double mgdl = entered * (mmol ? Constants.MMOLL_TO_MGDL : 1);
+        if (!Double.isFinite(mgdl)) throw new NumberFormatException();
+        long rounded = Math.round(mgdl);
+        if (rounded < 40 || rounded > 400) throw new NumberFormatException();
+        return (int) rounded;
     }
 
     private void load() {

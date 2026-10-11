@@ -48,53 +48,54 @@ public final class SensorData {
     }
 
     public static synchronized Bundle command(String operation, Bundle request) {
-        DualG6.validateRequest(request);
-        if (!DualG6.nativeSettings(com.eveningoutpost.dexdrip.utilitymodels.Pref.getInstance())) {
-            throw new IllegalStateException("Restore native G6 phone collection settings before sending a command");
-        }
-        Ob1G5StateMachine.restoreQueue();
-        long now = JoH.tsl();
-        if ("start".equals(operation)) {
-            String code = request.getString("code", "");
-            if (!G6CalibrationParameters.checkCode(code)) throw new IllegalArgumentException("Invalid G6 sensor code");
-            if (Sensor.isActive() || Ob1G5CollectionService.isG5SensorStarted()
-                    || !Ob1G5StateMachine.getFirstQueueItemName().isEmpty()) {
-                throw new IllegalStateException("A sensor is active or a command is pending; stop it first");
+        DualG6.withValidatedRequest(request, () -> {
+            if (!DualG6.nativeSettings(com.eveningoutpost.dexdrip.utilitymodels.Pref.getInstance())) {
+                throw new IllegalStateException("Restore native G6 phone collection settings before sending a command");
             }
-            String transmitter = DualG6.transmitterId();
-            if (!DexSyncKeeper.isReady(transmitter) || DexTimeKeeper.getDexTime(transmitter, now) < 0) {
-                throw new IllegalStateException("Connect to this transmitter before starting its sensor");
+            Ob1G5StateMachine.restoreQueue();
+            long now = JoH.tsl();
+            if ("start".equals(operation)) {
+                String code = request.getString("code", "");
+                if (!G6CalibrationParameters.checkCode(code)) throw new IllegalArgumentException("Invalid G6 sensor code");
+                if (Sensor.isActive() || Ob1G5CollectionService.isG5SensorStarted()
+                        || !Ob1G5StateMachine.getFirstQueueItemName().isEmpty()) {
+                    throw new IllegalStateException("A sensor is active or a command is pending; stop it first");
+                }
+                String transmitter = DualG6.transmitterId();
+                if (!DexSyncKeeper.isReady(transmitter) || DexTimeKeeper.getDexTime(transmitter, now) < 0) {
+                    throw new IllegalStateException("Connect to this transmitter before starting its sensor");
+                }
+                G6CalibrationParameters.setCurrentSensorCode(code);
+                Sensor.create(now);
+                Ob1G5StateMachine.startSensor(now);
+            } else if ("stop".equals(operation)) {
+                if (!Sensor.isActive() || DexTimeKeeper.getDexTime(DualG6.transmitterId(), now) < 0) {
+                    throw new IllegalStateException("No active sensor with a connected transmitter to stop");
+                }
+                if (Ob1G5StateMachine.pendingStop()) {
+                    throw new IllegalStateException("A stop command is already pending");
+                }
+                Ob1G5StateMachine.stopSensor();
+                Sensor.stopSensor();
+            } else if ("calibrate".equals(operation)) {
+                int glucose = request.getInt("glucose", -1);
+                long timestamp = request.getLong("timestamp", 0);
+                if (glucose < 40 || glucose > 400 || timestamp > now || now - timestamp > Constants.HOUR_IN_MS) {
+                    throw new IllegalArgumentException("Use a current fingerstick between 40 and 400 mg/dL");
+                }
+                if (!Sensor.isActive() || !Ob1G5CollectionService.isG5SensorStarted()) {
+                    throw new IllegalStateException("Wait for an active sensor before calibrating");
+                }
+                if (DexTimeKeeper.getDexTime(DualG6.transmitterId(), timestamp) < 0) {
+                    throw new IllegalStateException("Connect to this transmitter before calibrating");
+                }
+                Ob1G5StateMachine.addCalibration(glucose, timestamp);
+                PersistentStore.setLong("last-calibration-pipe-timestamp", now);
+            } else {
+                throw new IllegalArgumentException("Unknown sensor command");
             }
-            G6CalibrationParameters.setCurrentSensorCode(code);
-            Sensor.create(now);
-            Ob1G5StateMachine.startSensor(now);
-        } else if ("stop".equals(operation)) {
-            if (!Sensor.isActive() || DexTimeKeeper.getDexTime(DualG6.transmitterId(), now) < 0) {
-                throw new IllegalStateException("No active sensor with a connected transmitter to stop");
-            }
-            if (Ob1G5StateMachine.pendingStop()) {
-                throw new IllegalStateException("A stop command is already pending");
-            }
-            Ob1G5StateMachine.stopSensor();
-            Sensor.stopSensor();
-        } else if ("calibrate".equals(operation)) {
-            int glucose = request.getInt("glucose", -1);
-            long timestamp = request.getLong("timestamp", 0);
-            if (glucose < 40 || glucose > 400 || timestamp > now || now - timestamp > Constants.HOUR_IN_MS) {
-                throw new IllegalArgumentException("Use a current fingerstick between 40 and 400 mg/dL");
-            }
-            if (!Sensor.isActive() || !Ob1G5CollectionService.isG5SensorStarted()) {
-                throw new IllegalStateException("Wait for an active sensor before calibrating");
-            }
-            if (DexTimeKeeper.getDexTime(DualG6.transmitterId(), timestamp) < 0) {
-                throw new IllegalStateException("Connect to this transmitter before calibrating");
-            }
-            Ob1G5StateMachine.addCalibration(glucose, timestamp);
-            PersistentStore.setLong("last-calibration-pipe-timestamp", now);
-        } else {
-            throw new IllegalArgumentException("Unknown sensor command");
-        }
-        PersistentStore.commit();
+            PersistentStore.commit();
+        });
         Bundle result = new Bundle();
         result.putString("result", "Queued for this transmitter's next connection");
         return result;

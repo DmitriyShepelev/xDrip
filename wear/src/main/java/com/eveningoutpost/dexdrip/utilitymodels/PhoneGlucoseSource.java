@@ -15,6 +15,8 @@ import com.eveningoutpost.dexdrip.services.CustomComplicationProviderService;
 import com.eveningoutpost.dexdrip.xdrip;
 import com.google.android.gms.wearable.DataMap;
 
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -24,13 +26,19 @@ import java.util.UUID;
 public final class PhoneGlucoseSource {
     public static final String EXTRA_SOURCE_RESET = "dual_g6_source_reset";
     private static final String EPOCH = "dual-g6-phone-epoch";
-    private static final String EPOCH_CREATED = "dual-g6-phone-epoch-created";
+    private static final String NODE = "dual-g6-phone-node";
+    private static final String OLD_EPOCHS = "dual-g6-retired-epochs";
+    private static final String OLD_NODES = "dual-g6-retired-nodes";
     private static final String GENERATION = "dual-g6-phone-generation";
     private static final String TRANSMITTER = "dual-g6-phone-transmitter";
 
     private PhoneGlucoseSource() { }
 
     public static synchronized boolean accept(DataMap data, boolean glucoseState) {
+        return accept(data, glucoseState, null);
+    }
+
+    public static synchronized boolean accept(DataMap data, boolean glucoseState, String originNode) {
         if (!glucoseState) return true;
         if (data == null) return !Pref.getBooleanDefaultFalse("dual-g6-phone-source");
         if (Pref.getBooleanDefaultFalse("dual-g6-phone-source")
@@ -40,29 +48,37 @@ public final class PhoneGlucoseSource {
                 return false;
             }
         }
-        return accept(data);
+        return acceptSource(data, originNode);
     }
 
     public static synchronized boolean accept(DataMap data) {
+        return acceptSource(data, null);
+    }
+
+    private static boolean acceptSource(DataMap data, String originNode) {
         if (data == null) return true;
         boolean tagged = data.getBoolean("dual_g6_source", false);
         String previousEpoch = PersistentStore.getString(EPOCH);
+        String previousNode = PersistentStore.getString(NODE);
         boolean hasEpoch = data.containsKey("dual_g6_phone_epoch");
         String epoch = data.getString("dual_g6_phone_epoch", "");
-        long created = data.getLong("dual_g6_phone_epoch_created", -1);
-        if (hasEpoch && (!validEpoch(epoch) || created <= 0)) return false;
+        if (hasEpoch && (!validEpoch(epoch) || originNode == null || originNode.isEmpty())) return false;
         boolean newEpoch = hasEpoch && !epoch.equals(previousEpoch);
-        if (newEpoch && created <= PersistentStore.getLong(EPOCH_CREATED)) return false;
+        boolean newNode = hasEpoch && !originNode.equals(previousNode);
+        Set<String> oldEpochs = new HashSet<>(PersistentStore.getStringSet(OLD_EPOCHS));
+        Set<String> oldNodes = new HashSet<>(PersistentStore.getStringSet(OLD_NODES));
+        if (hasEpoch && (oldEpochs.contains(epoch) || oldNodes.contains(originNode))) return false;
         if (!hasEpoch && !previousEpoch.isEmpty()) return false;
         long generation = data.getLong("dual_g6_generation", -1);
         String transmitter = data.getString("dual_g6_transmitter", "");
         if (tagged && (generation < 0 || !transmitter.matches("[0-9A-HJ-NP-Z]{6}"))) return false;
-        if (!tagged && !newEpoch) return true;
-        long previous = newEpoch ? 0 : PersistentStore.getLong(GENERATION);
-        String source = newEpoch ? "" : PersistentStore.getString(TRANSMITTER);
+        boolean rebaseline = newEpoch || newNode;
+        if (!tagged && !rebaseline) return true;
+        long previous = rebaseline ? 0 : PersistentStore.getLong(GENERATION);
+        String source = rebaseline ? "" : PersistentStore.getString(TRANSMITTER);
         if (tagged && (generation < previous
                 || generation == previous && !source.isEmpty() && !source.equals(transmitter))) return false;
-        boolean reset = newEpoch || tagged && (!source.equals(transmitter)
+        boolean reset = rebaseline || tagged && (!source.equals(transmitter)
                 || data.getBoolean("dual_g6_unavailable", false));
         if (reset) {
             AlertPlayer.getPlayer().stopAlert(xdrip.getAppContext(), true, false);
@@ -74,9 +90,14 @@ public final class PhoneGlucoseSource {
             new Delete().from(Sensor.class).execute();
         }
         SharedPreferences.Editor state = PersistentStore.edit();
-        if (newEpoch) state.putString(EPOCH, epoch).putLong(EPOCH_CREATED, created);
+        if (rebaseline) {
+            if (newEpoch && !previousEpoch.isEmpty()) oldEpochs.add(previousEpoch);
+            if (newNode && !previousNode.isEmpty()) oldNodes.add(previousNode);
+            state.putString(EPOCH, epoch).putString(NODE, originNode)
+                    .putStringSet(OLD_EPOCHS, oldEpochs).putStringSet(OLD_NODES, oldNodes);
+        }
         if (tagged) state.putLong(GENERATION, generation).putString(TRANSMITTER, transmitter);
-        else if (newEpoch) state.putLong(GENERATION, 0).putString(TRANSMITTER, "");
+        else if (rebaseline) state.putLong(GENERATION, 0).putString(TRANSMITTER, "");
         if (reset) state.putLong("last_send_previous", 0);
         if (!state.commit()) throw new IllegalStateException("Cannot save watch glucose source");
         Pref.setBoolean("dual-g6-phone-source", tagged && data.getBoolean("dual_g6_enabled", false));
