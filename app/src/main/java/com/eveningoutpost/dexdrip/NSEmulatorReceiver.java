@@ -72,11 +72,6 @@ public class NSEmulatorReceiver extends BroadcastReceiver {
 
                         switch (action) {
                             case Intents.XDRIP_PLUS_NS_EMULATOR:
-                                if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.enabledAtStartup()) {
-                                    Log.e(TAG, "Ignoring emulator data while two native G6 collectors are configured");
-                                    return;
-                                }
-
                                 // in future this could have its own data source perhaps instead of follower
                                 if (!Home.get_follower() && DexCollectionType.getDexCollectionType() != DexCollectionType.NSEmulator &&
                                         !Pref.getBooleanDefaultFalse("external_blukon_algorithm")) {
@@ -102,6 +97,10 @@ public class NSEmulatorReceiver extends BroadcastReceiver {
                                 switch (collection) {
 
                                     case "entries":
+                                        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.enabledAtStartup()) {
+                                            Log.e(TAG, "Ignoring emulator glucose while two native G6 collectors are configured");
+                                            break;
+                                        }
                                         final String data = bundle.getString("data");
 
                                         if ((data != null) && (data.length() > 0)) {
