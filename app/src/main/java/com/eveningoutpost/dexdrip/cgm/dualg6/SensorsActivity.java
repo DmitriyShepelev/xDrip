@@ -216,7 +216,7 @@ public final class SensorsActivity extends BaseAppCompatActivity {
     }
 
     static int calibrationMgdl(String value, boolean mmol) {
-        double entered = Double.parseDouble(value);
+        double entered = JoH.tolerantParseDouble(value);
         double mgdl = entered * (mmol ? Constants.MMOLL_TO_MGDL : 1);
         if (!Double.isFinite(mgdl)) throw new NumberFormatException();
         long rounded = Math.round(mgdl);

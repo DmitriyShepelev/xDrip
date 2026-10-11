@@ -221,4 +221,30 @@ public class PhoneGlucoseSourceTest extends RobolectricTestWithConfig {
         assertFalse(PhoneGlucoseSource.accept(new DataMap(), true));
         assertFalse(PhoneGlucoseSource.accept(old, true, "old-phone"));
     }
+
+    @Test
+    public void disabledPairStillRejectsOldUntaggedGlucoseUntilANewPhoneRebaselines() {
+        String original = "00000000-0000-4000-8000-000000000001";
+        String newEpoch = "00000000-0000-4000-8000-000000000002";
+        DataMap disabled = sourceWithEpoch(5, "8HAB12", original);
+        disabled.putBoolean("dual_g6_enabled", false);
+        assertTrue(PhoneGlucoseSource.accept(disabled, true, "phone"));
+        assertFalse(Pref.getBooleanDefaultFalse("dual-g6-phone-source"));
+        reading(111);
+
+        DataMap oldUntagged = new DataMap();
+        oldUntagged.putString("dual_g6_phone_epoch", original);
+        assertFalse(PhoneGlucoseSource.accept(oldUntagged, true, "phone"));
+        assertFalse(PhoneGlucoseSource.accept(new DataMap(), true, "phone"));
+        assertFalse(PhoneGlucoseSource.accept(null, true, "phone"));
+        assertTrue(PhoneGlucoseSource.accept(oldUntagged, false, "phone"));
+        assertEquals(1, new Select().from(BgReading.class).count());
+
+        DataMap unconfigured = new DataMap();
+        unconfigured.putString("dual_g6_phone_epoch", newEpoch);
+        assertTrue(PhoneGlucoseSource.accept(unconfigured, true, "phone"));
+        assertEquals(0, new Select().from(BgReading.class).count());
+        assertFalse(PhoneGlucoseSource.accept(oldUntagged, true, "phone"));
+        assertTrue(PhoneGlucoseSource.accept(unconfigured, true, "phone"));
+    }
 }

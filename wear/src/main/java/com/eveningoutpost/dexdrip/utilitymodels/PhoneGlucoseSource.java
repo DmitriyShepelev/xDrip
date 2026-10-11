@@ -40,8 +40,10 @@ public final class PhoneGlucoseSource {
 
     public static synchronized boolean accept(DataMap data, boolean glucoseState, String originNode) {
         if (!glucoseState) return true;
-        if (data == null) return !Pref.getBooleanDefaultFalse("dual-g6-phone-source");
-        if (Pref.getBooleanDefaultFalse("dual-g6-phone-source")
+        boolean hasRecordedSource = Pref.getBooleanDefaultFalse("dual-g6-phone-source")
+                || !PersistentStore.getString(TRANSMITTER).isEmpty();
+        if (data == null) return !hasRecordedSource;
+        if (hasRecordedSource
                 && !data.getBoolean("dual_g6_source", false)) {
             String incomingEpoch = data.getString("dual_g6_phone_epoch", "");
             if (incomingEpoch.isEmpty() || incomingEpoch.equals(PersistentStore.getString(EPOCH))) {

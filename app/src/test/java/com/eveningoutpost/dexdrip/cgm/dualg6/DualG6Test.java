@@ -575,10 +575,12 @@ public class DualG6Test extends RobolectricTestWithConfig {
     @Test
     public void calibrationRangeUsesTheRoundedValueSentToTheTransmitter() {
         assertEquals(40, SensorsActivity.calibrationMgdl("2.2", true));
+        assertEquals(40, SensorsActivity.calibrationMgdl("2,2", true));
         assertEquals(400, SensorsActivity.calibrationMgdl("22.2", true));
+        assertEquals(400, SensorsActivity.calibrationMgdl("22,2", true));
         assertEquals(40, SensorsActivity.calibrationMgdl("39.5", false));
         assertEquals(400, SensorsActivity.calibrationMgdl("400.49", false));
-        for (String value : Arrays.asList("2.19", "22.24", "-1", "NaN", "Infinity", "")) {
+        for (String value : Arrays.asList("2.19", "22.24", "2,1,9", "-1", "NaN", "Infinity", "")) {
             try {
                 SensorsActivity.calibrationMgdl(value, true);
                 fail("Invalid fingerstick was accepted: " + value);
