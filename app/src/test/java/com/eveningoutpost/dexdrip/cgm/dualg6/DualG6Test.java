@@ -1,6 +1,7 @@
 package com.eveningoutpost.dexdrip.cgm.dualg6;
 
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
@@ -448,6 +449,24 @@ public class DualG6Test extends RobolectricTestWithConfig {
     }
 
     @Test
+    public void defaultSwitchDoesNotDropQueuedWatchTreatmentsOrBloodTests() throws Exception {
+        Class<?> sender = Class.forName(
+                "com.eveningoutpost.dexdrip.wearintegration.SendToDataLayerThread");
+        java.lang.reflect.Method allowed = sender.getDeclaredMethod("sendAllowed", String.class, long.class);
+        allowed.setAccessible(true);
+        assertTrue((Boolean) allowed.invoke(null, "/nightscout_watch_data", pair.generation));
+        DualG6.write(base, pair.select(1));
+        assertFalse((Boolean) allowed.invoke(null, "/nightscout_watch_data", pair.generation));
+        assertFalse((Boolean) allowed.invoke(null, "/xdrip_plus_watch_bg_data", pair.generation));
+        assertFalse((Boolean) allowed.invoke(null, "/xdrip_plus_watch_cal_data", pair.generation));
+        assertTrue((Boolean) allowed.invoke(null, "/xdrip_plus_watch_treatments_data", pair.generation));
+        assertTrue((Boolean) allowed.invoke(null, "/xdrip_plus_watch_bloodtest_data", pair.generation));
+        assertTrue((Boolean) allowed.invoke(null, "/xdrip_plus_watch_alerttype_data", pair.generation));
+        activate(true);
+        assertFalse((Boolean) allowed.invoke(null, "/xdrip_plus_watch_treatments_data", pair.generation));
+    }
+
+    @Test
     public void viewingDataNeverChangesDefaultAndMissingDefaultDoesNotUseOtherHistory() throws Exception {
         reading(100, JoH.tsl() - Constants.MINUTE_IN_MS * 20);
         Bundle data = SensorData.snapshot();
@@ -741,6 +760,30 @@ public class DualG6Test extends RobolectricTestWithConfig {
         assertTrue(restored.vibrate);
         assertEquals(85, restored.threshold, 0);
         assertNull(BgReading.last());
+    }
+
+    @Test
+    public void failedAlertSnapshotDoesNotSwitchDefaultOrStopItsCollector() {
+        Context failing = new ContextWrapper(base) {
+            @Override
+            public SharedPreferences getSharedPreferences(String name, int mode) {
+                SharedPreferences preferences = org.mockito.Mockito.mock(SharedPreferences.class);
+                SharedPreferences.Editor editor = org.mockito.Mockito.mock(SharedPreferences.Editor.class);
+                org.mockito.Mockito.when(preferences.edit()).thenReturn(editor);
+                org.mockito.Mockito.when(editor.putString(
+                        org.mockito.Mockito.anyString(), org.mockito.Mockito.anyString())).thenReturn(editor);
+                org.mockito.Mockito.when(editor.commit()).thenReturn(false);
+                return preferences;
+            }
+        };
+        try {
+            DualG6.restart(failing, pair.select(1));
+            fail("Default switched without persisting glucose alert definitions");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("preserve glucose alerts"));
+        }
+        assertEquals(pair.generation, DualG6.current().generation);
+        assertTrue(DualG6.collectorAllowed());
     }
 
     @Test

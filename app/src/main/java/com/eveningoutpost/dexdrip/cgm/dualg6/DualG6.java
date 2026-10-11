@@ -349,8 +349,9 @@ public final class DualG6 {
         if (next.enabled && !nativeSettings(Pref.getInstance())) {
             throw new IllegalStateException("Restore native G6 phone collection settings before changing the default");
         }
-        com.eveningoutpost.dexdrip.models.AlertType.toSettings(context);
-        if (!Pref.getInstance().edit().commit()) throw new IllegalStateException("Cannot preserve glucose alerts");
+        if (!com.eveningoutpost.dexdrip.models.AlertType.toSettings(context)) {
+            throw new IllegalStateException("Cannot preserve glucose alerts");
+        }
         com.eveningoutpost.dexdrip.utilitymodels.PersistentStore.commit();
         if (old.defaultProfile != next.defaultProfile) {
             com.eveningoutpost.dexdrip.utilitymodels.AlertPlayer.getPlayer().stopAlert(context, true, false);

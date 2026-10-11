@@ -32,6 +32,23 @@ class SendToDataLayerThread extends AsyncTask<DataMap,Void,Void> {
     String path;
     private final long sourceGeneration = com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.current().generation;
 
+    static boolean sendAllowed(String path, long generation) {
+        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.isSecondary()) return false;
+        switch (path) {
+            case "/nightscout_watch_data":
+            case "/xdrip_plus_watch_bg_data":
+            case "/xdrip_plus_watch_sensor_data":
+            case "/xdrip_plus_watch_cal_data":
+            case "/xdrip_plus_watch_activebtdevice_data":
+            case "/xdrip_plus_watch_pref_data":
+            case "/xdrip_plus_watch_g5_queue":
+                return com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed()
+                        && generation == com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.current().generation;
+            default:
+                return true;
+        }
+    }
+
     SendToDataLayerThread(String path, GoogleApiClient pGoogleApiClient) {
         this.path = path;
         googleApiClient = pGoogleApiClient;
@@ -85,8 +102,7 @@ class SendToDataLayerThread extends AsyncTask<DataMap,Void,Void> {
             for (Node node : nodes.getNodes()) {
                 state = 3;
                 for (DataMap dataMap : params) {
-                    if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed()
-                            || sourceGeneration != com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.current().generation) return;
+                    if (!sendAllowed(path, sourceGeneration)) return;
                     dataMap.putString("dual_g6_phone_epoch",
                             com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.phoneEpoch());
                     if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.configuredAtStartup()) {
