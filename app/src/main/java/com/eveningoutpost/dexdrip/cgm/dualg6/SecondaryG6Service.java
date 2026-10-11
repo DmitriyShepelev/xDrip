@@ -13,11 +13,12 @@ import androidx.core.app.NotificationCompat;
 import com.eveningoutpost.dexdrip.R;
 import com.eveningoutpost.dexdrip.models.UserError;
 import com.eveningoutpost.dexdrip.services.Ob1G5CollectionService;
+import com.eveningoutpost.dexdrip.utilitymodels.NotificationChannels;
 import com.eveningoutpost.dexdrip.utilitymodels.PersistentStore;
 import com.eveningoutpost.dexdrip.xdrip;
 
 public final class SecondaryG6Service extends Ob1G5CollectionService {
-    private static final String CHANNEL = "dualG6Collector";
+    private static final String CHANNEL = NotificationChannels.SECONDARY_G6_CHANNEL;
     private static volatile SecondaryG6Service running;
 
     public static void restart() {

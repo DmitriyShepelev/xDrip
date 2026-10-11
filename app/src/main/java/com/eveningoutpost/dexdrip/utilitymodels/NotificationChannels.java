@@ -45,6 +45,8 @@ public class NotificationChannels {
     public static final String GENERAL_CHANNEL = "generalChannel"; // This should be used for all existing notifications that have null for their channel.
     public static final String OTHER_ALERTS_CHANNEL = "otherAlertsChannel"; // This is the channel for all Other alerts.
     public static final String SENSOR_EXPIRY_CHANNEL = "sensorExpiryAlertChannel";
+    public static final String WATCH_UPDATER_CHANNEL = "watchUpdater";
+    public static final String SECONDARY_G6_CHANNEL = "dualG6Collector";
     // Legacy id used a notification-stream sound and got silenced by Do Not Disturb.
     // A new id is required because a channel's sound/importance/DND settings are locked
     // once created, so we cannot reconfigure the old channel in place.
@@ -66,6 +68,8 @@ public class NotificationChannels {
         map.put(GENERAL_CHANNEL, xdrip.getAppContext().getString(R.string.general_notifications));
         map.put(OTHER_ALERTS_CHANNEL, xdrip.getAppContext().getString(R.string.other_alert_notifications));
         map.put(SENSOR_EXPIRY_CHANNEL, "Sensor Expiry");
+        map.put(WATCH_UPDATER_CHANNEL, "Watch Sync");
+        map.put(SECONDARY_G6_CHANNEL, xdrip.getAppContext().getString(R.string.dual_g6_title));
     }
 
 

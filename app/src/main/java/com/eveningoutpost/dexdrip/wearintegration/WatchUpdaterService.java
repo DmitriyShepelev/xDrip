@@ -928,10 +928,12 @@ public class WatchUpdaterService extends WearableListenerService implements
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             try {
                 final android.app.NotificationChannel channel = new android.app.NotificationChannel(
-                        "watchUpdater", "Watch Sync", android.app.NotificationManager.IMPORTANCE_LOW);
+                        com.eveningoutpost.dexdrip.utilitymodels.NotificationChannels.WATCH_UPDATER_CHANNEL,
+                        "Watch Sync", android.app.NotificationManager.IMPORTANCE_LOW);
                 ((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE))
                         .createNotificationChannel(channel);
-                startForeground(8815, new android.app.Notification.Builder(this, "watchUpdater")
+                startForeground(8815, new android.app.Notification.Builder(this,
+                        com.eveningoutpost.dexdrip.utilitymodels.NotificationChannels.WATCH_UPDATER_CHANNEL)
                         .setSmallIcon(R.drawable.ic_action_communication_invert_colors_on)
                         .setContentTitle("Syncing watch")
                         .build());

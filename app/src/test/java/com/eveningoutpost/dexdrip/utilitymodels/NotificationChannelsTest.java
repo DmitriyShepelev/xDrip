@@ -3,6 +3,9 @@ package com.eveningoutpost.dexdrip.utilitymodels;
 import static com.google.common.truth.Truth.assertWithMessage;
 
 import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.content.Context;
 
 import androidx.core.app.NotificationCompat;
 
@@ -68,5 +71,26 @@ public class NotificationChannelsTest extends RobolectricTestWithConfig {
         // :: Verify
         assertWithMessage("removed channel falls back to its raw id")
                 .that(name).isEqualTo(removedChannel);
+    }
+
+    @Test
+    public void startupCleanupKeepsChannelsUsedByForegroundCollectors() {
+        NotificationManager manager = (NotificationManager) RuntimeEnvironment.getApplication()
+                .getSystemService(Context.NOTIFICATION_SERVICE);
+        manager.createNotificationChannel(new NotificationChannel(
+                NotificationChannels.WATCH_UPDATER_CHANNEL, "Watch Sync", NotificationManager.IMPORTANCE_LOW));
+        manager.createNotificationChannel(new NotificationChannel(
+                NotificationChannels.SECONDARY_G6_CHANNEL, "Second G6", NotificationManager.IMPORTANCE_LOW));
+        manager.createNotificationChannel(new NotificationChannel(
+                "obsolete-channel", "Obsolete", NotificationManager.IMPORTANCE_LOW));
+
+        NotificationChannels.setupAllChannels();
+
+        assertWithMessage("active watch foreground channel retained").that(
+                manager.getNotificationChannel(NotificationChannels.WATCH_UPDATER_CHANNEL)).isNotNull();
+        assertWithMessage("active second collector foreground channel retained").that(
+                manager.getNotificationChannel(NotificationChannels.SECONDARY_G6_CHANNEL)).isNotNull();
+        assertWithMessage("unused legacy channel removed").that(
+                manager.getNotificationChannel("obsolete-channel")).isNull();
     }
 }
