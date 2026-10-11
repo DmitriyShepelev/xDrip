@@ -24,7 +24,8 @@ public final class PhoneGlucoseSource {
     private PhoneGlucoseSource() { }
 
     public static synchronized boolean accept(DataMap data, boolean glucoseState) {
-        if (glucoseState && Pref.getBooleanDefaultFalse("dual-g6-phone-source")
+        if (!glucoseState) return true;
+        if (Pref.getBooleanDefaultFalse("dual-g6-phone-source")
                 && (data == null || !data.getBoolean("dual_g6_source", false))) {
             return false;
         }

@@ -1624,7 +1624,13 @@ public class JoH {
             com.eveningoutpost.dexdrip.cgm.dualg6.SecondaryG6Service.notice(title + ": " + content);
             return;
         }
-        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed()) return;
+        // 770 is the Dexcom battery warning; 60311 is the follower glucose chime.
+        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed()
+                && ((notificationId >= Constants.G5_CALIBRATION_REQUEST
+                && notificationId <= Constants.G5_SENSOR_RESTARTED)
+                || notificationId == SENSORY_EXPIRY_NOTIFICATION_ID
+                || notificationId == 770
+                || notificationId == 60311)) return;
         if (channelId == null) {
             channelId = GENERAL_CHANNEL;
         }
@@ -1709,6 +1715,7 @@ public class JoH {
     // replaces the channel id) so the supplied channel - and its Do Not Disturb bypass
     // configuration - is actually applied.
     public static void showNotificationBypassingDnd(String title, String content, PendingIntent intent, int notificationId, String channelId, Uri sound_uri, String bigmsg) {
+        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed()) return;
         final NotificationCompat.Builder mBuilder = notificationBuilder(title, content, intent, channelId);
         mBuilder.setVibrate(new long[]{0, 1000, 300, 1000, 300, 1000});
         mBuilder.setLights(0xff00ff00, 300, 1000);

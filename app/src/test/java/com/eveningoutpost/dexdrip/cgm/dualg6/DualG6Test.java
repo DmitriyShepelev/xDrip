@@ -291,6 +291,19 @@ public class DualG6Test extends RobolectricTestWithConfig {
     }
 
     @Test
+    public void unrelatedNotificationsSurviveAnInvalidGlucoseSource() {
+        Pref.setString("dex_collection_method", "NSEmulator");
+        assertFalse(DualG6.outputsAllowed());
+        android.app.NotificationManager manager = base.getSystemService(android.app.NotificationManager.class);
+        JoH.showNotification("Backup failed", "Check backup settings",
+                null, 9108765, false, false, false);
+        assertNotNull(Shadows.shadowOf(manager).getNotification(9108765));
+        JoH.showNotification("Sensor stopped", "Old default sensor",
+                null, Constants.G5_SENSOR_FAILED, false, false, false);
+        assertNull(Shadows.shadowOf(manager).getNotification(Constants.G5_SENSOR_FAILED));
+    }
+
+    @Test
     public void changedDefaultBroadcastsOnlyItsOwnSensorWhileOtherStillCollects() throws Exception {
         long time = JoH.tsl();
         reading(111, time);

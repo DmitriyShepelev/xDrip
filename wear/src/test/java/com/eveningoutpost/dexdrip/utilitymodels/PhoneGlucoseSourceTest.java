@@ -125,6 +125,8 @@ public class PhoneGlucoseSourceTest extends RobolectricTestWithConfig {
         assertFalse(PhoneGlucoseSource.accept(source(0, "8HCD34"), true));
         assertEquals("8HAB12", PersistentStore.getString("dual-g6-phone-transmitter"));
         assertTrue(PhoneGlucoseSource.accept(new DataMap(), false));
+        assertTrue(PhoneGlucoseSource.accept(source(0, "8HCD34"), false));
+        assertEquals("8HAB12", PersistentStore.getString("dual-g6-phone-transmitter"));
     }
 
     @Test
