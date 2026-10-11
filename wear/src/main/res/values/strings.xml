@@ -146,6 +146,7 @@
     <string name="pref_notification_snooze_minutes">Notification Snooze Duration</string>
     <string name="pref_summary_notification_snooze_minutes">Duration for notification snooze, in 5 minute intervals</string>
     <string name="snooze_default">Snooze Default</string>
+    <string name="snooze_two_hours">Snooze 2h</string>
     <string name="pref_persistent_high_alert_enabled">High Alerts</string>
     <string name="pref_summary_persistent_high_alert_enabled">Enable Persistent High alerts</string>
     <string name="pref_run_ble_scan_constantly">Scan for G5</string>

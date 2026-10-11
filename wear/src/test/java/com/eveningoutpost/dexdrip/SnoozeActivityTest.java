@@ -74,6 +74,48 @@ public class SnoozeActivityTest extends RobolectricTestWithConfig {
     }
 
     @Test
+    public void defaultButtonKeepsConfiguredSnoozeForLowAndHighAlerts() {
+        for (boolean above : new boolean[]{false, true}) {
+            seedAlert(above);
+            try (ActivityController<SnoozeActivity> controller = Robolectric.buildActivity(SnoozeActivity.class).create()) {
+                long before = System.currentTimeMillis();
+
+                controller.get().findViewById(R.id.button_snooze_default).performClick();
+
+                assertThat(ActiveBgAlert.getOnly().next_alert_at).isAtLeast(before + 15 * 60000L);
+                assertThat(ActiveBgAlert.getOnly().next_alert_at).isAtMost(System.currentTimeMillis() + 15 * 60000L);
+                assertSnoozePayload(15);
+            }
+        }
+    }
+
+    @Test
+    public void twoHourButtonIsIndependentOfPickerAndExistingDefault() {
+        seedAlert(false);
+        try (ActivityController<SnoozeActivity> controller = Robolectric.buildActivity(SnoozeActivity.class).create()) {
+            controller.get().snoozeValue.setValue(SnoozeActivity.getSnoozeLocatoin(90));
+            long before = System.currentTimeMillis();
+
+            controller.get().findViewById(R.id.button_snooze_two_hours).performClick();
+
+            assertThat(ActiveBgAlert.getOnly().next_alert_at).isAtLeast(before + 120 * 60000L);
+            assertThat(ActiveBgAlert.getOnly().next_alert_at).isAtMost(System.currentTimeMillis() + 120 * 60000L);
+            assertThat(AlertType.get_alert("test-alert").default_snooze).isEqualTo(15);
+            assertSnoozePayload(120);
+        }
+    }
+
+    @Test
+    public void phoneOnlyDefaultButtonRequestsPhoneDefault() {
+        try (ActivityController<SnoozeActivity> controller = Robolectric.buildActivity(SnoozeActivity.class).create()) {
+            controller.get().findViewById(R.id.button_snooze_default).performClick();
+
+            assertThat(ActiveBgAlert.getOnly()).isNull();
+            assertSnoozePayload(-1);
+        }
+    }
+
+    @Test
     public void phoneOnlyAlertUsesPickerWithoutCreatingAWatchAlert() {
         try (ActivityController<SnoozeActivity> controller = Robolectric.buildActivity(SnoozeActivity.class).create()) {
             SnoozeActivity activity = controller.get();

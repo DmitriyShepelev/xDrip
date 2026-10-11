@@ -34,6 +34,16 @@
                     android:orientation="vertical"
                     android:gravity="center_horizontal">
                     <Button
+                        android:id="@+id/button_snooze_default"
+                        android:layout_width="fill_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/snooze_default" />
+                    <Button
+                        android:id="@+id/button_snooze_two_hours"
+                        android:layout_width="fill_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/snooze_two_hours" />
+                    <Button
                         android:id="@+id/button_snooze"
                         android:layout_width="fill_parent"
                         android:layout_height="wrap_content"

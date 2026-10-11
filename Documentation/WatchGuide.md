@@ -188,10 +188,13 @@ Phone and watch alerts can be distinguished by their **Open** dialog.  The phone
 The watch Snooze performs the same functionality that the phone Snooze performs.  Tapping the Snooze button and number from the NumberPicker, on either device, will snooze the alert on both the phone and the watch.  The snoozed active alert will trigger a toast message on the paired device to alert the user of the snooze.
 
 Open **Snooze Alert** in the watch app launcher to choose the duration for the
-existing active low or high glucose alert. The watch picker and the default watch
-notification snooze use **2 hours**; choose another duration before tapping
-**Snooze**. If the alert is running only on the phone, use **Snooze phone alert**
-with the same picker. The selected duration is sent to the matching phone app
+existing active low or high glucose alert. **Snooze Default** keeps the alert's
+configured snooze duration (or the existing low/high fallback when unset).
+**Snooze 2h** is a separate two-hour option, also available on watch-generated
+glucose alert notifications. The picker starts at two hours and allows another
+duration before tapping **Snooze**. If the alert is running only on the phone,
+**Snooze Default** requests the phone alert's existing default; **Snooze 2h** and
+**Snooze phone alert** send the fixed or selected duration. Requests go to the matching phone app
 over Wear integration; the phone must be connected. This does not create a new
 alert, change its threshold, or disable all low/high alerts. An explicitly
 configured custom notification duration remains unchanged.

@@ -87,7 +87,7 @@ public class SnoozeActivity extends Activity {//ActivityWithMenu {
         picker.setMinValue(0);
         picker.setDisplayedValues(values);
         picker.setWrapSelectorWheel(false);
-        picker.setValue(getSnoozeLocatoin(AlertPlayer.DEFAULT_CUSTOM_NOTIFICATION_SNOOZE_MINUTES));
+        picker.setValue(getSnoozeLocatoin(AlertPlayer.TWO_HOUR_SNOOZE_MINUTES));
     }
 
 
@@ -128,6 +128,14 @@ public class SnoozeActivity extends Activity {//ActivityWithMenu {
 
     public void addListenerOnButton() {
         buttonSnooze = (Button)findViewById(R.id.button_snooze);
+        findViewById(R.id.button_snooze_default).setOnClickListener(v -> {
+            AlertPlayer.getPlayer().Snooze(getApplicationContext(), AlertPlayer.getDefaultAlertSnoozeMinutes());
+            finish();
+        });
+        findViewById(R.id.button_snooze_two_hours).setOnClickListener(v -> {
+            AlertPlayer.getPlayer().Snooze(getApplicationContext(), AlertPlayer.TWO_HOUR_SNOOZE_MINUTES);
+            finish();
+        });
 
         //low alerts
         disableLowAlerts = (Button)findViewById(R.id.button_disable_low_alerts);

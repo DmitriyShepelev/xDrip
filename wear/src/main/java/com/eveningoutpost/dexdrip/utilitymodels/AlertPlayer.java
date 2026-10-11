@@ -108,7 +108,8 @@ public class AlertPlayer {
     public static final String CUSTOM_NOTIFICATION_SNOOZE_ENABLED = "custom_notification_snooze_enabled";
     public static final String CUSTOM_NOTIFICATION_SNOOZE_MINUTES = "custom_notification_snooze_minutes";
     public static final int DEFAULT_ALERT_SNOOZE_MINUTES = -1;
-    public static final int DEFAULT_CUSTOM_NOTIFICATION_SNOOZE_MINUTES = 120;
+    public static final int DEFAULT_CUSTOM_NOTIFICATION_SNOOZE_MINUTES = 30;
+    public static final int TWO_HOUR_SNOOZE_MINUTES = 120;
     public static final int MIN_CUSTOM_NOTIFICATION_SNOOZE_MINUTES = 5;
     public static final int MAX_CUSTOM_NOTIFICATION_SNOOZE_MINUTES = 120;
     private volatile MediaPlayer mediaPlayer = null;
@@ -425,12 +426,22 @@ public class AlertPlayer {
         return ((minutes + 2) / 5) * 5;
     }
 
-    private void addCustomSnoozeAction(Context ctx, NotificationCompat.Builder builder) {
-        if (!Pref.getBooleanDefaultFalse(CUSTOM_NOTIFICATION_SNOOZE_ENABLED)) return;
+    public static int getDefaultAlertSnoozeMinutes() {
+        AlertType alert = ActiveBgAlert.alertTypegetOnly();
+        if (alert == null) return DEFAULT_ALERT_SNOOZE_MINUTES;
+        if (alert.default_snooze > 0) return alert.default_snooze;
+        return alert.above ? 120 : 30;
+    }
 
-        final int minutes = getCustomNotificationSnoozeMinutes();
+    private void addCustomSnoozeAction(Context ctx, NotificationCompat.Builder builder) {
         builder.addAction(R.drawable.ic_launcher, ctx.getString(R.string.snooze_default), notificationSnoozeIntent(ctx, DEFAULT_ALERT_SNOOZE_MINUTES, 1));
-        builder.addAction(R.drawable.ic_launcher, ctx.getString(R.string.snooze) + " " + minutes + "m", notificationSnoozeIntent(ctx, minutes, 2));
+        builder.addAction(R.drawable.ic_launcher, ctx.getString(R.string.snooze_two_hours), notificationSnoozeIntent(ctx, TWO_HOUR_SNOOZE_MINUTES, 3));
+        if (Pref.getBooleanDefaultFalse(CUSTOM_NOTIFICATION_SNOOZE_ENABLED)) {
+            final int minutes = getCustomNotificationSnoozeMinutes();
+            if (minutes != TWO_HOUR_SNOOZE_MINUTES) {
+                builder.addAction(R.drawable.ic_launcher, ctx.getString(R.string.snooze) + " " + minutes + "m", notificationSnoozeIntent(ctx, minutes, 2));
+            }
+        }
     }
 
     static private int getAlertProfile(Context ctx){

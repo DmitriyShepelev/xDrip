@@ -52,14 +52,16 @@ public class SnoozeOnNotificationDismissService extends IntentService {
     }
     
     private void snoozeBgAlert(Intent intent) {
-        int snooze = AlertPlayer.DEFAULT_CUSTOM_NOTIFICATION_SNOOZE_MINUTES;
+        int snooze = AlertPlayer.DEFAULT_ALERT_SNOOZE_MINUTES;
         if (intent != null && intent.hasExtra(AlertPlayer.EXTRA_SNOOZE_MINUTES)) {
-            snooze = intent.getIntExtra(AlertPlayer.EXTRA_SNOOZE_MINUTES, AlertPlayer.DEFAULT_CUSTOM_NOTIFICATION_SNOOZE_MINUTES);
+            snooze = intent.getIntExtra(AlertPlayer.EXTRA_SNOOZE_MINUTES, AlertPlayer.DEFAULT_ALERT_SNOOZE_MINUTES);
         }
         if (snooze == AlertPlayer.DEFAULT_ALERT_SNOOZE_MINUTES) {
-            snooze = AlertPlayer.DEFAULT_CUSTOM_NOTIFICATION_SNOOZE_MINUTES;
+            snooze = AlertPlayer.getDefaultAlertSnoozeMinutes();
         }
-        snooze = Math.max(AlertPlayer.MIN_CUSTOM_NOTIFICATION_SNOOZE_MINUTES, snooze);
+        if (snooze != AlertPlayer.DEFAULT_ALERT_SNOOZE_MINUTES) {
+            snooze = Math.max(AlertPlayer.MIN_CUSTOM_NOTIFICATION_SNOOZE_MINUTES, snooze);
+        }
 
         AlertPlayer.getPlayer().Snooze(getApplicationContext(), snooze);
     }
