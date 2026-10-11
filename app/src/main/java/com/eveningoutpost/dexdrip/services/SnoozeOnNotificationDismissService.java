@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 import androidx.preference.PreferenceManager;
 
 import com.eveningoutpost.dexdrip.Home;
+import com.eveningoutpost.dexdrip.R;
 import com.eveningoutpost.dexdrip.models.ActiveBgAlert;
 import com.eveningoutpost.dexdrip.models.AlertType;
 import com.eveningoutpost.dexdrip.models.JoH;
@@ -27,6 +28,8 @@ import com.eveningoutpost.dexdrip.xdrip;
  * helper methods.
  */
 public class SnoozeOnNotificationDismissService extends IntentService {
+    public static final String ACTION_SNOOZE_TWO_HOURS = "com.eveningoutpost.dexdrip.action.SNOOZE_TWO_HOURS";
+    public static final String EXTRA_ALERT_UUID = "alertUuid";
     private final static String TAG = SnoozeOnNotificationDismissService.class.getSimpleName();
     private final static long MINIMUM_CANCEL_DELAY = 2 * Constants.SECOND_IN_MS;
 
@@ -36,6 +39,17 @@ public class SnoozeOnNotificationDismissService extends IntentService {
 
     @Override
     protected void onHandleIntent(Intent intent) {
+        if (intent != null && ACTION_SNOOZE_TWO_HOURS.equals(intent.getAction())) {
+            final ActiveBgAlert activeAlert = ActiveBgAlert.getOnly();
+            final String alertUuid = intent.getStringExtra(EXTRA_ALERT_UUID);
+            if (activeAlert == null || alertUuid == null || !alertUuid.equals(activeAlert.alert_uuid)) {
+                Log.e(TAG, "Ignoring two-hour snooze: notification no longer matches the active glucose alert");
+                JoH.static_toast_long(getString(R.string.no_active_alert_exists));
+                return;
+            }
+            AlertPlayer.getPlayer().Snooze(getApplicationContext(), 120);
+            return;
+        }
         String alertType = (intent != null) ? intent.getStringExtra("alertType") : "null intent"; // Replace by constant
         if (alertType == null) alertType = "null";
         final long time_showing = (intent != null) ? JoH.msSince(intent.getLongExtra("raisedTimeStamp", JoH.tsl() - 10 * Constants.MINUTE_IN_MS)) : 10 * Constants.MINUTE_IN_MS;

@@ -7,6 +7,8 @@ import androidx.preference.PreferenceManager;
 
 import com.eveningoutpost.dexdrip.RobolectricTestWithConfig;
 import com.eveningoutpost.dexdrip.models.JoH;
+import com.eveningoutpost.dexdrip.models.ActiveBgAlert;
+import com.eveningoutpost.dexdrip.models.AlertType;
 import com.eveningoutpost.dexdrip.models.UserNotification;
 import com.eveningoutpost.dexdrip.utilitymodels.Constants;
 import com.eveningoutpost.dexdrip.xdrip;
@@ -42,11 +44,13 @@ public class SnoozeOnNotificationDismissServicePreferencesTest extends Robolectr
         xdrip.setContextAlways(RuntimeEnvironment.application); // force re-bind to current Robolectric app
         prefs().edit().clear().commit();                        // the preference file leaks between test methods
         deleteAllMissedAlerts();                                // the ActiveAndroid DB leaks between tests
+        AlertType.remove_all();
     }
 
     @After
     public void tearDown() {
         deleteAllMissedAlerts();
+        AlertType.remove_all();
     }
 
     // ===== Re-raise on snoozes =======================================================================================
@@ -98,6 +102,61 @@ public class SnoozeOnNotificationDismissServicePreferencesTest extends Robolectr
 
         // :: Verify
         assertThat(UserNotification.GetNotificationByType(MISSED).timestamp).isEqualTo((double) raised);
+    }
+
+    @Test
+    public void directWatchActionImmediatelySnoozesExistingLowAndHighAlertForTwoHours() {
+        for (boolean above : new boolean[]{false, true}) {
+            seedGlucoseAlert(above);
+            long before = System.currentTimeMillis();
+
+            handle(new Intent().setAction(SnoozeOnNotificationDismissService.ACTION_SNOOZE_TWO_HOURS)
+                    .putExtra(SnoozeOnNotificationDismissService.EXTRA_ALERT_UUID, "glucose-alert")
+                    .putExtra("raisedTimeStamp", System.currentTimeMillis() + Constants.MINUTE_IN_MS));
+
+            ActiveBgAlert alert = ActiveBgAlert.getOnly();
+            assertThat(alert.alert_uuid).isEqualTo("glucose-alert");
+            assertThat(alert.is_snoozed).isTrue();
+            assertThat(alert.next_alert_at).isAtLeast(before + 120 * 60000L);
+            assertThat(alert.next_alert_at).isAtMost(System.currentTimeMillis() + 120 * 60000L);
+            assertThat(AlertType.get_alert("glucose-alert").default_snooze).isEqualTo(15);
+        }
+    }
+
+    @Test
+    public void oldNotificationCannotSnoozeDifferentActiveAlert() {
+        seedGlucoseAlert(false);
+
+        handle(new Intent().setAction(SnoozeOnNotificationDismissService.ACTION_SNOOZE_TWO_HOURS)
+                .putExtra(SnoozeOnNotificationDismissService.EXTRA_ALERT_UUID, "old-alert"));
+
+        assertThat(ActiveBgAlert.getOnly().is_snoozed).isFalse();
+    }
+
+    @Test
+    public void originalGlucoseSnoozeKeepsConfiguredDuration() {
+        seedGlucoseAlert(false);
+        long before = System.currentTimeMillis();
+
+        handle(new Intent().putExtra("alertType", "bg_alerts")
+                .putExtra("raisedTimeStamp", JoH.tsl() - Constants.MINUTE_IN_MS));
+
+        ActiveBgAlert alert = ActiveBgAlert.getOnly();
+        assertThat(alert.next_alert_at).isAtLeast(before + 15 * 60000L);
+        assertThat(alert.next_alert_at).isAtMost(System.currentTimeMillis() + 15 * 60000L);
+    }
+
+    private static void seedGlucoseAlert(boolean above) {
+        AlertType.remove_all();
+        AlertType.add_alert("glucose-alert", "Existing alert", above, above ? 180 : 70,
+                true, 5, "", 0, 0, false, false, 15, false, true);
+        ActiveBgAlert.Create("glucose-alert", false, System.currentTimeMillis());
+    }
+
+    private static void handle(Intent intent) {
+        SnoozeOnNotificationDismissService service =
+                Robolectric.buildService(SnoozeOnNotificationDismissService.class).create().get();
+        service.onHandleIntent(intent);
     }
 
     // ===== Helpers ===================================================================================================

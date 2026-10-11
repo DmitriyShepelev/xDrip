@@ -199,6 +199,14 @@ over Wear integration; the phone must be connected. This does not create a new
 alert, change its threshold, or disable all low/high alerts. An explicitly
 configured custom notification duration remains unchanged.
 
+Phone-generated low/high glucose notifications also include **Snooze Alert**
+(the existing default) and **Snooze 2h** as watch actions. **Snooze 2h** sends
+the action directly to the phone without opening the watch chooser or a phone
+screen. The notification must still match the phone's active alert. The original
+phone notification buttons and swipe-to-snooze behavior remain unchanged; only
+the explicit two-hour action skips the brief accidental-dismissal confirmation.
+The phone must be connected for its mirrored notification actions to work.
+
 Note, tapping the other Snooze buttons, such as **Disable All alerts** will only snooze the alarms on the active device.
 
 The following image shows xDrip+ app Battery Alert under **Extra Alerts (xDrip+)** and example alerts on both devices.

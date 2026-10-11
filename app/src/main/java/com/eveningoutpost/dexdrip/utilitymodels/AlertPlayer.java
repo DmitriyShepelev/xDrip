@@ -550,6 +550,20 @@ public class AlertPlayer {
         return PendingIntent.getService(ctx, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
+    private void addWearSnoozeActions(Context context, NotificationCompat.Builder builder, AlertType alert, int minsSinceStartPlaying) {
+        final Intent twoHourIntent = new Intent(context, SnoozeOnNotificationDismissService.class)
+                .setAction(SnoozeOnNotificationDismissService.ACTION_SNOOZE_TWO_HOURS)
+                .setData(new Uri.Builder().scheme("xdrip").authority("snooze").appendPath(alert.uuid).build())
+                .putExtra(SnoozeOnNotificationDismissService.EXTRA_ALERT_UUID, alert.uuid);
+        final PendingIntent twoHourSnooze = PendingIntent.getService(context, 1, twoHourIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        builder.extend(new NotificationCompat.WearableExtender()
+                .addAction(new NotificationCompat.Action(R.drawable.alert_icon,
+                        context.getString(R.string.snooze_alert), snoozeIntent(context, minsSinceStartPlaying)))
+                .addAction(new NotificationCompat.Action(R.drawable.alert_icon,
+                        context.getString(R.string.snooze_two_hours), twoHourSnooze)));
+    }
+
     static private int getAlertProfile(Context ctx){
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(ctx);
         String profile = prefs.getString("bg_alert_profile", "ascending");
@@ -635,6 +649,7 @@ public class AlertPlayer {
                     snoozeIntent(context, minsFromStartPlaying)
             );
         }
+        addWearSnoozeActions(context, builder, alert, minsFromStartPlaying);
         boolean overrideSilent = alert.override_silent_mode;
         // We are going to create a log now corresponding to a notification that will be created.  It may be silent due to the volume profile or DND.
         // Regardless, the log needs to be created.
