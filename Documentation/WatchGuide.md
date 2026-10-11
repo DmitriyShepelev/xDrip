@@ -202,7 +202,10 @@ configured custom notification duration remains unchanged.
 Phone-generated low/high glucose notifications also include **Snooze Alert**
 (the existing default) and **Snooze 2h** as watch actions. **Snooze 2h** sends
 the action directly to the phone without opening the watch chooser or a phone
-screen. The notification must still match the phone's active alert. The original
+screen. The notification must still match the phone's active alert occurrence,
+not just its configured low/high rule; old notifications are rejected after a
+new occurrence starts. Validation and snoozing use the same alert-player lock.
+The original
 phone notification buttons and swipe-to-snooze behavior remain unchanged; only
 the explicit two-hour action skips the brief accidental-dismissal confirmation.
 The phone must be connected for its mirrored notification actions to work.

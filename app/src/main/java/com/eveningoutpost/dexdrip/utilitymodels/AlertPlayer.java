@@ -253,6 +253,18 @@ public class AlertPlayer {
         ping("alarm");
     }
 
+    public synchronized boolean snoozeIfMatchingAlert(Context ctx, String expectedUuid, long expectedStartedAt, int minutes) {
+        final ActiveBgAlert alert = ActiveBgAlert.getOnly();
+        if (alert == null || expectedUuid == null || !expectedUuid.equals(alert.alert_uuid)
+                || expectedStartedAt <= 0 || alert.alert_started_at == null
+                || alert.alert_started_at != expectedStartedAt) {
+            Log.e(TAG, "Ignoring snooze: notification no longer matches the active glucose alert occurrence");
+            return false;
+        }
+        Snooze(ctx, minutes);
+        return true;
+    }
+
     public synchronized void Snooze(Context ctx, int repeatTime, boolean from_interactive) {
         Log.i(TAG, "Snooze called repeatTime = " + repeatTime);
         stopAlert(ctx, false, false);
@@ -297,7 +309,7 @@ public class AlertPlayer {
     }
 
     // Check the state and alarm if needed
-    public void ClockTick(Context ctx, boolean trendingToAlertEnd, String bgValue)
+    public synchronized void ClockTick(Context ctx, boolean trendingToAlertEnd, String bgValue)
     {
         if (trendingToAlertEnd) {
             Log.d(TAG,"ClockTick: This alert is trending to it's end will not do anything");
@@ -550,16 +562,26 @@ public class AlertPlayer {
         return PendingIntent.getService(ctx, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
-    private void addWearSnoozeActions(Context context, NotificationCompat.Builder builder, AlertType alert, int minsSinceStartPlaying) {
+    private synchronized void addWearSnoozeActions(Context context, NotificationCompat.Builder builder, AlertType alert, int minsSinceStartPlaying) {
+        final ActiveBgAlert activeAlert = ActiveBgAlert.getOnly();
+        final NotificationCompat.WearableExtender extender = new NotificationCompat.WearableExtender()
+                .addAction(new NotificationCompat.Action(R.drawable.alert_icon,
+                        context.getString(R.string.snooze_alert), snoozeIntent(context, minsSinceStartPlaying)));
+        if (activeAlert == null || !alert.uuid.equals(activeAlert.alert_uuid) || activeAlert.alert_started_at == null) {
+            Log.e(TAG, "Cannot add two-hour snooze: notification has no matching active glucose alert occurrence");
+            builder.extend(extender);
+            return;
+        }
+        final long alertStartedAt = activeAlert.alert_started_at;
         final Intent twoHourIntent = new Intent(context, SnoozeOnNotificationDismissService.class)
                 .setAction(SnoozeOnNotificationDismissService.ACTION_SNOOZE_TWO_HOURS)
-                .setData(new Uri.Builder().scheme("xdrip").authority("snooze").appendPath(alert.uuid).build())
-                .putExtra(SnoozeOnNotificationDismissService.EXTRA_ALERT_UUID, alert.uuid);
+                .setData(new Uri.Builder().scheme("xdrip").authority("snooze").appendPath(alert.uuid)
+                        .appendPath(Long.toString(alertStartedAt)).build())
+                .putExtra(SnoozeOnNotificationDismissService.EXTRA_ALERT_UUID, alert.uuid)
+                .putExtra(SnoozeOnNotificationDismissService.EXTRA_ALERT_STARTED_AT, alertStartedAt);
         final PendingIntent twoHourSnooze = PendingIntent.getService(context, 1, twoHourIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        builder.extend(new NotificationCompat.WearableExtender()
-                .addAction(new NotificationCompat.Action(R.drawable.alert_icon,
-                        context.getString(R.string.snooze_alert), snoozeIntent(context, minsSinceStartPlaying)))
+        builder.extend(extender
                 .addAction(new NotificationCompat.Action(R.drawable.alert_icon,
                         context.getString(R.string.snooze_two_hours), twoHourSnooze)));
     }
