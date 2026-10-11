@@ -32,6 +32,7 @@ import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 
 import com.eveningoutpost.dexdrip.models.JoH;
 import com.eveningoutpost.dexdrip.utilitymodels.BgSendQueue;
+import com.eveningoutpost.dexdrip.utilitymodels.PhoneGlucoseSource;
 import com.google.android.gms.wearable.DataMap;
 import com.ustwo.clockwise.wearable.WatchFace;
 import com.ustwo.clockwise.common.WatchFaceTime;
@@ -649,6 +650,19 @@ public class CircleWatchface extends WatchFace implements SharedPreferences.OnSh
     public class MessageReceiver extends BroadcastReceiver {
         @Override
         public void onReceive(Context context, Intent intent) {
+            if (intent.getBooleanExtra(PhoneGlucoseSource.EXTRA_SOURCE_RESET, false)) {
+                bgDataList.clear();
+                setSgvLevel(0);
+                setSgvString("--");
+                setRawString("--");
+                setDelta("");
+                setDatetime(0);
+                if (myLayout != null) {
+                    prepareLayout();
+                    invalidate();
+                }
+                return;
+            }
             final PowerManager.WakeLock wl = JoH.getWakeLock("circle-message-receiver", 60000);
             try {
                 DataMap dataMap;

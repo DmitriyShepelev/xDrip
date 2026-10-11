@@ -221,7 +221,6 @@ public final class SensorsActivity extends BaseAppCompatActivity {
             String failure = null;
             try {
                 data[state.defaultProfile] = SensorData.snapshot();
-                DualG6.startSecondary(this);
                 data[1 - state.defaultProfile] = getContentResolver().call(DualG6.secondaryUri(this),
                         "snapshot", null, DualG6.request(this, state, 1 - state.defaultProfile));
             } catch (IllegalArgumentException | IllegalStateException | SecurityException e) {
@@ -277,6 +276,13 @@ public final class SensorsActivity extends BaseAppCompatActivity {
     protected void onResume() {
         super.onResume();
         visible = true;
+        if (state.enabled) {
+            try {
+                DualG6.startSecondary(this);
+            } catch (IllegalStateException | SecurityException e) {
+                error(e);
+            }
+        }
         refresh.run();
     }
 

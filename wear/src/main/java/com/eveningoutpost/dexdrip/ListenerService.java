@@ -1113,6 +1113,10 @@ public class ListenerService extends WearableListenerService implements GoogleAp
                     Log.d(TAG, "onDataChanged WEARABLE_TOAST_LOCAL_NOTIFICATON=" + path);
                 } else if (path.equals(WEARABLE_DATA_PATH)) {
                     dataMap = DataMapItem.fromDataItem(event.getDataItem()).getDataMap();
+                    if (dataMap.getBoolean("dual_g6_unavailable", false)) {
+                        Log.d(TAG, "Phone has no reading from the selected G6 sensor");
+                        continue;
+                    }
                     Log.d(TAG, "onDataChanged WEARABLE_DATA_PATH=" + path);
                     if (resetDataToLatest(dataMap, getApplicationContext())) {
                         Log.d(TAG, "onDataChanged dataMap reset to watch BgReading.Last()");

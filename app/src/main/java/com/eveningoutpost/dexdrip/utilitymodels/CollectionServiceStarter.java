@@ -366,6 +366,11 @@ public class CollectionServiceStarter {
 
 
     public static void restartCollectionServiceBackground() {
+        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.isSecondary()) {
+            Inevitable.task("restart-secondary-g6-collector", 500,
+                    com.eveningoutpost.dexdrip.cgm.dualg6.SecondaryG6Service::restart);
+            return;
+        }
         Log.d(TAG, "restartCollectionServiceBackground Restart no args");
         Inevitable.task("restart-collection-service", 500, CollectionServiceStarter::queueRestart);
     }

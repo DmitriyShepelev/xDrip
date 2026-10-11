@@ -1594,6 +1594,14 @@ public class WatchUpdaterService extends WearableListenerService implements
 
     private void sendData() {
         BgReading bg = BgReading.last();
+        if (bg == null && com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.configuredAtStartup()
+                && wear_integration) {
+            forceGoogleApiConnect();
+            DataMap unavailable = new DataMap();
+            unavailable.putBoolean("dual_g6_unavailable", true);
+            new SendToDataLayerThread(WEARABLE_DATA_PATH, googleApiClient)
+                    .executeOnExecutor(xdrip.executor, unavailable);
+        }
         if (bg != null) {
             forceGoogleApiConnect();
             if (wear_integration) {
@@ -1609,6 +1617,9 @@ public class WatchUpdaterService extends WearableListenerService implements
         final long startTime = since == 0 ? new Date().getTime() - (60000 * 60 * 24) : since;
         Log.d(TAG, "resendData googleApiClient connected ENTER, sending since: " + JoH.dateTimeText(startTime));
         final BgReading last_bg = BgReading.last();
+        if (last_bg == null && com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.configuredAtStartup()) {
+            sendData();
+        }
         if (last_bg != null) {
             List<BgReading> graph_bgs = BgReading.latestForGraph(60, startTime);
             BgGraphBuilder bgGraphBuilder = new BgGraphBuilder(getApplicationContext());

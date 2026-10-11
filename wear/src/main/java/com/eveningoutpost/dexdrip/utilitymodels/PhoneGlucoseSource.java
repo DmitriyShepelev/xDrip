@@ -1,10 +1,16 @@
 package com.eveningoutpost.dexdrip.utilitymodels;
 
+import android.content.Intent;
+
+import androidx.localbroadcastmanager.content.LocalBroadcastManager;
+
 import com.activeandroid.query.Delete;
 import com.eveningoutpost.dexdrip.models.BgReading;
 import com.eveningoutpost.dexdrip.models.Calibration;
 import com.eveningoutpost.dexdrip.models.Sensor;
 import com.eveningoutpost.dexdrip.models.TransmitterData;
+import com.eveningoutpost.dexdrip.services.BgTileService;
+import com.eveningoutpost.dexdrip.services.CustomComplicationProviderService;
 import com.eveningoutpost.dexdrip.xdrip;
 import com.google.android.gms.wearable.DataMap;
 
@@ -13,9 +19,11 @@ import com.google.android.gms.wearable.DataMap;
  * phone source. Preserve treatments and settings; replace only glucose state.
  */
 public final class PhoneGlucoseSource {
+    public static final String EXTRA_SOURCE_RESET = "dual_g6_source_reset";
+
     private PhoneGlucoseSource() { }
 
-    public static boolean accept(DataMap data, boolean glucoseState) {
+    public static synchronized boolean accept(DataMap data, boolean glucoseState) {
         if (glucoseState && Pref.getBooleanDefaultFalse("dual-g6-phone-source")
                 && (data == null || !data.getBoolean("dual_g6_source", false))) {
             return false;
@@ -31,7 +39,8 @@ public final class PhoneGlucoseSource {
         long previous = PersistentStore.getLong("dual-g6-phone-generation");
         String source = PersistentStore.getString("dual-g6-phone-transmitter");
         if (generation < previous || generation == previous && !source.isEmpty() && !source.equals(transmitter)) return false;
-        if (!source.equals(transmitter)) {
+        boolean reset = !source.equals(transmitter) || data.getBoolean("dual_g6_unavailable", false);
+        if (reset) {
             AlertPlayer.getPlayer().stopAlert(xdrip.getAppContext(), true, false);
             BgReading.deleteALL();
             new Delete().from(CalibrationSendQueue.class).execute();
@@ -47,6 +56,12 @@ public final class PhoneGlucoseSource {
         if (data.getBoolean("dual_g6_enabled", false)) {
             Pref.setBoolean("enable_wearG5", false);
             Pref.setBoolean("force_wearG5", false);
+        }
+        if (reset) {
+            LocalBroadcastManager.getInstance(xdrip.getAppContext()).sendBroadcast(
+                    new Intent(Intent.ACTION_SEND).putExtra(EXTRA_SOURCE_RESET, true));
+            BgTileService.refresh();
+            CustomComplicationProviderService.refresh();
         }
         return true;
     }

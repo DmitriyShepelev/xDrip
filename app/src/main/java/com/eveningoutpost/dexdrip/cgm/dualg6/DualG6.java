@@ -14,6 +14,7 @@ import android.os.Process;
 import android.util.AtomicFile;
 
 import com.eveningoutpost.dexdrip.Home;
+import com.eveningoutpost.dexdrip.models.JoH;
 import com.eveningoutpost.dexdrip.services.Ob1G5CollectionService;
 import com.eveningoutpost.dexdrip.utilitymodels.Pref;
 import com.eveningoutpost.dexdrip.xdrip;
@@ -156,7 +157,11 @@ public final class DualG6 {
     }
 
     public static boolean outputsAllowed() {
-        return !secondary && collectorAllowed();
+        if (secondary || !collectorAllowed()) return false;
+        if (!enabledAtStartup()) return true;
+        SharedPreferences prefs = Pref.getInstance();
+        return prefs != null && nativeSettings(prefs)
+                && transmitterId().equals(normalizeId(prefs.getString("dex_txid", "")));
     }
 
     public static boolean nativeSettings(SharedPreferences prefs) {
@@ -253,6 +258,7 @@ public final class DualG6 {
 
     public static void startSecondary(Context context) {
         if (isSecondary() || !current().enabled || !collectorAllowed()) return;
+        if (JoH.isServiceRunningInForeground(SecondaryG6Service.class)) return;
         Intent intent = new Intent(context, SecondaryG6Service.class);
         if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent);
         else context.startService(intent);

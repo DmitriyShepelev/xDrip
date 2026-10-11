@@ -33,8 +33,9 @@ Transmitter IDs cannot be reassigned to another configured history.
 Disabling stops the other collector and retains both histories; single-sensor
 operation continues with the last explicitly selected default. Existing remote
 uploads may retain readings previously delivered from another default. Matching
-Wear builds replace only watch glucose/calibration history when the source changes
-and reject delayed packets from the old source; treatments and settings remain.
+Wear builds clear displayed glucose and graphs when the source changes or has
+no reading, replace watch glucose/calibration history, and reject delayed
+packets from the old source; treatments and settings remain.
 Older Wear builds require a manual glucose-history reset after changing default.
 Inbound watch glucose and collector-takeover requests are ignored in two-G6 mode.
 Local histories are never merged.

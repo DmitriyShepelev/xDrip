@@ -11,12 +11,37 @@ import android.os.Build;
 import androidx.core.app.NotificationCompat;
 
 import com.eveningoutpost.dexdrip.R;
+import com.eveningoutpost.dexdrip.models.UserError;
 import com.eveningoutpost.dexdrip.services.Ob1G5CollectionService;
 import com.eveningoutpost.dexdrip.utilitymodels.PersistentStore;
 import com.eveningoutpost.dexdrip.xdrip;
 
 public final class SecondaryG6Service extends Ob1G5CollectionService {
     private static final String CHANNEL = "dualG6Collector";
+    private static volatile SecondaryG6Service running;
+
+    public static void restart() {
+        if (!DualG6.isSecondary() || !DualG6.collectorAllowed()) return;
+        SecondaryG6Service service = running;
+        if (service == null) {
+            UserError.Log.e("DualG6", "Second collector is not running; cannot retry its scan");
+            return;
+        }
+        resetSomeInternalState();
+        service.background_automata(1000);
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        running = this;
+    }
+
+    @Override
+    public void onDestroy() {
+        running = null;
+        super.onDestroy();
+    }
 
     public static Notification notification(Context context, String message) {
         NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);

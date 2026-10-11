@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.util.Log;
 
 public final class CollectorContext extends ContextWrapper {
     private SharedPreferences statePreferences;
@@ -46,6 +47,15 @@ public final class CollectorContext extends ContextWrapper {
     @Override
     public ComponentName startForegroundService(Intent intent) {
         return allowed(intent) ? super.startForegroundService(intent) : null;
+    }
+
+    @Override
+    public boolean stopService(Intent intent) {
+        if (!allowed(intent)) {
+            Log.e("DualG6", "Second collector cannot stop another app service");
+            return false;
+        }
+        return super.stopService(intent);
     }
 
     @Override

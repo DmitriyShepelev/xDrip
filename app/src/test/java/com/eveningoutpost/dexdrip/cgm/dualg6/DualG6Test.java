@@ -99,6 +99,7 @@ public class DualG6Test extends RobolectricTestWithConfig {
         DualG6.initialize(base, secondary);
         CollectorContext context = new CollectorContext(base);
         if (secondary) context.prepareSecondaryPreferences();
+        else DualG6.prepareMainPreferences(base);
         xdrip.setContextAlways(context);
         field(Pref.class, "prefs").set(null, null);
         field(PersistentStore.class, "prefs").set(null,
@@ -238,6 +239,22 @@ public class DualG6Test extends RobolectricTestWithConfig {
     }
 
     @Test
+    public void secondaryRecoveryCannotStopTheDefaultCollector() throws Exception {
+        activate(true);
+        Context delegate = org.mockito.Mockito.mock(Context.class);
+        CollectorContext guarded = new CollectorContext(delegate);
+        Intent defaultCollector = new Intent().setClassName(base, Ob1G5CollectionService.class.getName());
+        assertFalse(guarded.stopService(defaultCollector));
+        org.mockito.Mockito.verify(delegate, org.mockito.Mockito.never())
+                .stopService(org.mockito.Mockito.any(Intent.class));
+
+        Intent secondaryCollector = new Intent().setClassName(base, SecondaryG6Service.class.getName());
+        org.mockito.Mockito.when(delegate.stopService(secondaryCollector)).thenReturn(true);
+        assertTrue(guarded.stopService(secondaryCollector));
+        org.mockito.Mockito.verify(delegate).stopService(secondaryCollector);
+    }
+
+    @Test
     public void selectedDefaultStillQueuesUploadsAndBroadcastsItsOwnNativeReading() {
         Pref.getInstance().edit().putBoolean("cloud_storage_api_enable", true)
                 .putBoolean("broadcast_data_through_intents", true)
@@ -251,6 +268,26 @@ public class DualG6Test extends RobolectricTestWithConfig {
         assertNotNull(broadcast);
         assertEquals(146, broadcast.getDoubleExtra(
                 com.eveningoutpost.dexdrip.utilitymodels.Intents.EXTRA_BG_ESTIMATE, -1), 0);
+    }
+
+    @Test
+    public void passiveGlucoseCannotEnterEitherProfileOrReachAapsWhenNativeSettingsChange() {
+        long now = JoH.tsl();
+        Sensor.create(now - Constants.HOUR_IN_MS);
+        Pref.getInstance().edit().putBoolean("broadcast_data_through_intents", true)
+                .putString("dex_collection_method", "NSEmulator").commit();
+        assertFalse(DualG6.outputsAllowed());
+        String incoming = "{\"timestamp\":" + now + ",\"calculated_value\":178}";
+        assertNull(BgReading.bgReadingInsertFromJson(incoming, true, true));
+        BgReading.bgReadingInsertFromInt(178, now, 0, true);
+        assertEquals(0, new Select().from(BgReading.class).count());
+        assertFalse(Shadows.shadowOf(RuntimeEnvironment.getApplication()).getBroadcastIntents()
+                .stream().anyMatch(intent -> com.eveningoutpost.dexdrip.utilitymodels.Intents.ACTION_NEW_BG_ESTIMATE
+                        .equals(intent.getAction())));
+        Pref.setString("dex_collection_method", "DexcomG5");
+        assertTrue(DualG6.outputsAllowed());
+        assertNull(BgReading.bgReadingInsertFromJson(incoming, true, true));
+        assertEquals(0, new Select().from(BgReading.class).count());
     }
 
     @Test

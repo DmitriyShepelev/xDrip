@@ -1,5 +1,13 @@
 package com.eveningoutpost.dexdrip.utilitymodels;
 
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.os.Looper;
+
+import androidx.localbroadcastmanager.content.LocalBroadcastManager;
+
 import com.activeandroid.query.Delete;
 import com.activeandroid.query.Select;
 import com.eveningoutpost.dexdrip.RobolectricTestWithConfig;
@@ -14,6 +22,9 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
+
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.Assert.*;
 
@@ -114,5 +125,37 @@ public class PhoneGlucoseSourceTest extends RobolectricTestWithConfig {
         assertFalse(PhoneGlucoseSource.accept(source(0, "8HCD34"), true));
         assertEquals("8HAB12", PersistentStore.getString("dual-g6-phone-transmitter"));
         assertTrue(PhoneGlucoseSource.accept(new DataMap(), false));
+    }
+
+    @Test
+    public void newOrUnavailableSourceClearsWatchDisplaysImmediately() {
+        AtomicInteger resets = new AtomicInteger();
+        LocalBroadcastManager messages = LocalBroadcastManager.getInstance(RuntimeEnvironment.getApplication());
+        BroadcastReceiver receiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                if (intent.getBooleanExtra(PhoneGlucoseSource.EXTRA_SOURCE_RESET, false)) {
+                    resets.incrementAndGet();
+                }
+            }
+        };
+        messages.registerReceiver(receiver, new IntentFilter(Intent.ACTION_SEND));
+        try {
+            assertTrue(PhoneGlucoseSource.accept(source(1, "8HAB12")));
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            assertEquals(1, resets.get());
+            reading(111);
+            DataMap unavailable = source(2, "8HAB12");
+            unavailable.putBoolean("dual_g6_unavailable", true);
+            assertTrue(PhoneGlucoseSource.accept(unavailable));
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            assertEquals(2, resets.get());
+            assertEquals(0, new Select().from(BgReading.class).count());
+            assertFalse(PhoneGlucoseSource.accept(source(1, "8HCD34")));
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            assertEquals(2, resets.get());
+        } finally {
+            messages.unregisterReceiver(receiver);
+        }
     }
 }

@@ -72,6 +72,10 @@ public class NSEmulatorReceiver extends BroadcastReceiver {
 
                         switch (action) {
                             case Intents.XDRIP_PLUS_NS_EMULATOR:
+                                if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.enabledAtStartup()) {
+                                    Log.e(TAG, "Ignoring emulator data while two native G6 collectors are configured");
+                                    return;
+                                }
 
                                 // in future this could have its own data source perhaps instead of follower
                                 if (!Home.get_follower() && DexCollectionType.getDexCollectionType() != DexCollectionType.NSEmulator &&
