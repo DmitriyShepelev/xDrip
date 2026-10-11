@@ -7,9 +7,6 @@ import android.preference.PreferenceManager;
 
 import com.eveningoutpost.dexdrip.models.UserError.Log;
 
-import com.eveningoutpost.dexdrip.SnoozeActivity;
-import com.eveningoutpost.dexdrip.models.ActiveBgAlert;
-import com.eveningoutpost.dexdrip.models.AlertType;
 import com.eveningoutpost.dexdrip.utilitymodels.AlertPlayer;
 
 /**
@@ -55,31 +52,20 @@ public class SnoozeOnNotificationDismissService extends IntentService {
     }
     
     private void snoozeBgAlert(Intent intent) {
-        AlertType activeBgAlert = ActiveBgAlert.alertTypegetOnly();
-
-        int snooze = getDefaultSnooze(activeBgAlert);
+        int snooze = AlertPlayer.DEFAULT_ALERT_SNOOZE_MINUTES;
         if (intent != null && intent.hasExtra(AlertPlayer.EXTRA_SNOOZE_MINUTES)) {
-            snooze = intent.getIntExtra(AlertPlayer.EXTRA_SNOOZE_MINUTES, AlertPlayer.DEFAULT_CUSTOM_NOTIFICATION_SNOOZE_MINUTES);
+            snooze = intent.getIntExtra(AlertPlayer.EXTRA_SNOOZE_MINUTES, AlertPlayer.DEFAULT_ALERT_SNOOZE_MINUTES);
         }
         if (snooze == AlertPlayer.DEFAULT_ALERT_SNOOZE_MINUTES) {
-            snooze = getDefaultSnooze(activeBgAlert);
+            snooze = AlertPlayer.getDefaultAlertSnoozeMinutes();
         }
-        snooze = Math.max(AlertPlayer.MIN_CUSTOM_NOTIFICATION_SNOOZE_MINUTES, snooze);
+        if (snooze != AlertPlayer.DEFAULT_ALERT_SNOOZE_MINUTES) {
+            snooze = Math.max(AlertPlayer.MIN_CUSTOM_NOTIFICATION_SNOOZE_MINUTES, snooze);
+        }
 
         AlertPlayer.getPlayer().Snooze(getApplicationContext(), snooze);
     }
 
-    private int getDefaultSnooze(AlertType activeBgAlert) {
-        if(activeBgAlert != null) {
-            if(activeBgAlert.default_snooze != 0) {
-                return activeBgAlert.default_snooze;
-            } else {
-                return SnoozeActivity.getDefaultSnooze(activeBgAlert.above);
-            }
-        }
-        return AlertPlayer.DEFAULT_CUSTOM_NOTIFICATION_SNOOZE_MINUTES;
-    }
-    
     private void snoozeOtherAlert(String alertType) {//KS TODO not implemented
         /*SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(getApplicationContext());
         long snoozeMinutes = MissedReadingService.getOtherAlertSnoozeMinutes(prefs, alertType);

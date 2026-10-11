@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 import androidx.preference.PreferenceManager;
 
 import com.eveningoutpost.dexdrip.Home;
+import com.eveningoutpost.dexdrip.R;
 import com.eveningoutpost.dexdrip.models.ActiveBgAlert;
 import com.eveningoutpost.dexdrip.models.AlertType;
 import com.eveningoutpost.dexdrip.models.JoH;
@@ -27,6 +28,9 @@ import com.eveningoutpost.dexdrip.xdrip;
  * helper methods.
  */
 public class SnoozeOnNotificationDismissService extends IntentService {
+    public static final String ACTION_SNOOZE_TWO_HOURS = "com.eveningoutpost.dexdrip.action.SNOOZE_TWO_HOURS";
+    public static final String EXTRA_ALERT_UUID = "alertUuid";
+    public static final String EXTRA_ALERT_STARTED_AT = "alertStartedAt";
     private final static String TAG = SnoozeOnNotificationDismissService.class.getSimpleName();
     private final static long MINIMUM_CANCEL_DELAY = 2 * Constants.SECOND_IN_MS;
 
@@ -36,6 +40,14 @@ public class SnoozeOnNotificationDismissService extends IntentService {
 
     @Override
     protected void onHandleIntent(Intent intent) {
+        if (intent != null && ACTION_SNOOZE_TWO_HOURS.equals(intent.getAction())) {
+            final String alertUuid = intent.getStringExtra(EXTRA_ALERT_UUID);
+            final long alertStartedAt = intent.getLongExtra(EXTRA_ALERT_STARTED_AT, -1);
+            if (!AlertPlayer.getPlayer().snoozeIfMatchingAlert(getApplicationContext(), alertUuid, alertStartedAt, 120)) {
+                JoH.static_toast_long(getString(R.string.snooze_notification_no_longer_matches));
+            }
+            return;
+        }
         String alertType = (intent != null) ? intent.getStringExtra("alertType") : "null intent"; // Replace by constant
         if (alertType == null) alertType = "null";
         final long time_showing = (intent != null) ? JoH.msSince(intent.getLongExtra("raisedTimeStamp", JoH.tsl() - 10 * Constants.MINUTE_IN_MS)) : 10 * Constants.MINUTE_IN_MS;
