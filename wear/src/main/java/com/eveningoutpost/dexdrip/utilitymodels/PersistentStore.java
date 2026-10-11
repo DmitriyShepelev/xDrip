@@ -66,6 +66,10 @@ public class PersistentStore {
         prefs.edit().putString(name, value).apply();
     }
 
+    public static SharedPreferences.Editor edit() {
+        return prefs.edit();
+    }
+
     // if string is different to what we have stored then update and return true
     public static boolean updateStringIfDifferent(final String name, final String current) {
         if (current == null) return false; // can't handle nulls

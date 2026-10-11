@@ -604,6 +604,35 @@ public class DualG6Test extends RobolectricTestWithConfig {
         assertEquals("persist_internal_store", DualG6.persistentStoreName());
         assertTrue(DualG6.outputsAllowed());
         assertEquals(0, DualG6.current().generation);
+        String epoch = DualG6.phoneEpoch();
+        long created = DualG6.phoneEpochCreated();
+        DualG6.initialize(base, false);
+        assertEquals(epoch, DualG6.phoneEpoch());
+        assertEquals(created, DualG6.phoneEpochCreated());
+        base.getSharedPreferences("dual_g6_phone_epoch", Context.MODE_PRIVATE).edit().clear().commit();
+        DualG6.initialize(base, false);
+        assertNotEquals(epoch, DualG6.phoneEpoch());
+        assertTrue(DualG6.phoneEpochCreated() > 0);
+    }
+
+    @Test
+    public void losingThePairConfigurationRotatesPhoneEpochWithoutReusingOldGeneration() {
+        String original = DualG6.phoneEpoch();
+        long oldCreated = DualG6.phoneEpochCreated();
+        new File(base.getFilesDir(), "dual-g6.json").delete();
+        DualG6.initialize(base, false);
+        assertNotEquals(original, DualG6.phoneEpoch());
+        assertTrue(DualG6.phoneEpochCreated() > oldCreated);
+        String replacement = DualG6.phoneEpoch();
+        DualG6.initialize(base, true);
+        try {
+            DualG6.phoneEpoch();
+            fail("Second collector created a competing phone identity");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("unavailable"));
+        }
+        DualG6.initialize(base, false);
+        assertEquals(replacement, DualG6.phoneEpoch());
     }
 
     @Test

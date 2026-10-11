@@ -39,6 +39,10 @@ uploads may retain readings previously delivered from another default. Matching
 Wear builds clear displayed glucose and graphs when the source changes or has
 no reading, replace watch glucose/calibration history, and reject delayed
 packets from the old source; treatments and settings remain.
+Matching phone and Wear builds also re-baseline the watch if phone app data is
+reset or the watch is paired to a different phone; delayed packets from the old
+installation remain rejected. If reverting to an older phone build without
+source-epoch support, reset watch glucose history before relying on its display.
 Older Wear builds require a manual glucose-history reset after changing default.
 Inbound watch glucose and collector-takeover requests are ignored in two-G6 mode.
 Local histories are never merged.

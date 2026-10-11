@@ -34,6 +34,8 @@ public class PhoneGlucoseSourceTest extends RobolectricTestWithConfig {
     public void clean() {
         PersistentStore.setLong("dual-g6-phone-generation", 0);
         PersistentStore.setString("dual-g6-phone-transmitter", "");
+        PersistentStore.setString("dual-g6-phone-epoch", "");
+        PersistentStore.setLong("dual-g6-phone-epoch-created", 0);
         Pref.setBoolean("dual-g6-phone-source", false);
         BgReading.deleteALL();
         new Delete().from(CalibrationSendQueue.class).execute();
@@ -50,6 +52,13 @@ public class PhoneGlucoseSourceTest extends RobolectricTestWithConfig {
         data.putBoolean("dual_g6_enabled", true);
         data.putLong("dual_g6_generation", generation);
         data.putString("dual_g6_transmitter", transmitter);
+        return data;
+    }
+
+    private DataMap sourceWithEpoch(long generation, String transmitter, String epoch, long created) {
+        DataMap data = source(generation, transmitter);
+        data.putString("dual_g6_phone_epoch", epoch);
+        data.putLong("dual_g6_phone_epoch_created", created);
         return data;
     }
 
@@ -159,5 +168,41 @@ public class PhoneGlucoseSourceTest extends RobolectricTestWithConfig {
         } finally {
             messages.unregisterReceiver(receiver);
         }
+    }
+
+    @Test
+    public void newPhoneEpochRecoversLowerGenerationAndRejectsDelayedOldPhone() {
+        String first = "00000000-0000-4000-8000-000000000001";
+        String second = "00000000-0000-4000-8000-000000000002";
+        DataMap old = sourceWithEpoch(8, "8HAB12", first, 1000);
+        assertTrue(PhoneGlucoseSource.accept(old, true));
+        reading(111);
+
+        assertTrue(PhoneGlucoseSource.accept(sourceWithEpoch(1, "8HCD34", second, 2000), true));
+        assertEquals(0, new Select().from(BgReading.class).count());
+        assertEquals("8HCD34", PersistentStore.getString("dual-g6-phone-transmitter"));
+        reading(222);
+        assertFalse(PhoneGlucoseSource.accept(old, true));
+        assertEquals(1, new Select().from(BgReading.class).count());
+        assertEquals(second, PersistentStore.getString("dual-g6-phone-epoch"));
+    }
+
+    @Test
+    public void newUnconfiguredPhoneEpochUnblocksLegacyGlucoseWithoutOldHistory() {
+        String first = "00000000-0000-4000-8000-000000000001";
+        String second = "00000000-0000-4000-8000-000000000002";
+        DataMap old = sourceWithEpoch(8, "8HAB12", first, 1000);
+        assertTrue(PhoneGlucoseSource.accept(old, true));
+        reading(111);
+
+        DataMap unconfigured = new DataMap();
+        unconfigured.putString("dual_g6_phone_epoch", second);
+        unconfigured.putLong("dual_g6_phone_epoch_created", 2000);
+        assertTrue(PhoneGlucoseSource.accept(unconfigured, true));
+        assertEquals(0, new Select().from(BgReading.class).count());
+        assertFalse(Pref.getBooleanDefaultFalse("dual-g6-phone-source"));
+        assertEquals("", PersistentStore.getString("dual-g6-phone-transmitter"));
+        assertFalse(PhoneGlucoseSource.accept(new DataMap(), true));
+        assertFalse(PhoneGlucoseSource.accept(old, true));
     }
 }

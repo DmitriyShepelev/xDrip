@@ -42,6 +42,8 @@ public final class DualG6 {
     private static boolean secondary;
     private static SharedPreferences.OnSharedPreferenceChangeListener transmitterGuard;
     private static SharedPreferences guardedPreferences;
+    private static String phoneEpoch;
+    private static long phoneEpochCreated;
 
     private DualG6() { }
 
@@ -96,6 +98,50 @@ public final class DualG6 {
         storage = context;
         secondary = isSecondary;
         startup = read(context);
+        if (isSecondary) {
+            phoneEpoch = null;
+            phoneEpochCreated = 0;
+            return;
+        }
+        SharedPreferences prefs = context.getSharedPreferences("dual_g6_phone_epoch", Context.MODE_PRIVATE);
+        String epoch = prefs.getString("id", "");
+        long created = prefs.getLong("created", 0);
+        boolean configured = !startup.first.isEmpty();
+        boolean lostPair = !configured && prefs.getBoolean("configured_seen", false);
+        if (lostPair || epoch.isEmpty() && created == 0) {
+            epoch = java.util.UUID.randomUUID().toString();
+            created = Math.max(System.currentTimeMillis(), created + 1);
+            if (!prefs.edit().putString("id", epoch).putLong("created", created)
+                    .putBoolean("configured_seen", configured).commit()) {
+                throw new IllegalStateException("Cannot save phone glucose source identity");
+            }
+        } else if (configured && !prefs.getBoolean("configured_seen", false)
+                && !prefs.edit().putBoolean("configured_seen", true).commit()) {
+            throw new IllegalStateException("Cannot record configured glucose source identity");
+        }
+        if (!validEpoch(epoch) || created <= 0) {
+            throw new IllegalStateException("Invalid phone glucose source identity");
+        }
+        phoneEpoch = epoch;
+        phoneEpochCreated = created;
+    }
+
+    public static boolean validEpoch(String epoch) {
+        try {
+            return epoch != null && java.util.UUID.fromString(epoch).toString().equals(epoch);
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    public static String phoneEpoch() {
+        if (phoneEpoch == null) throw new IllegalStateException("Phone glucose source identity is unavailable");
+        return phoneEpoch;
+    }
+
+    public static long phoneEpochCreated() {
+        if (phoneEpochCreated <= 0) throw new IllegalStateException("Phone glucose source identity is unavailable");
+        return phoneEpochCreated;
     }
 
     public static boolean isSecondaryProcess(Context context) {

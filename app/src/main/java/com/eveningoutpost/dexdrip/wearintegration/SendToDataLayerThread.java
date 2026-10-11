@@ -87,6 +87,10 @@ class SendToDataLayerThread extends AsyncTask<DataMap,Void,Void> {
                 for (DataMap dataMap : params) {
                     if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed()
                             || sourceGeneration != com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.current().generation) return;
+                    dataMap.putString("dual_g6_phone_epoch",
+                            com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.phoneEpoch());
+                    dataMap.putLong("dual_g6_phone_epoch_created",
+                            com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.phoneEpochCreated());
                     if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.configuredAtStartup()) {
                         dataMap.putBoolean("dual_g6_source", true);
                         dataMap.putBoolean("dual_g6_enabled", com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.enabledAtStartup());
