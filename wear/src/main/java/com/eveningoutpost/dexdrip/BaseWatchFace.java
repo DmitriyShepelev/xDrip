@@ -371,6 +371,7 @@ public  abstract class BaseWatchFace extends WatchFace implements SharedPreferen
         public void onReceive(Context context, Intent intent) {
             if (intent.getBooleanExtra(PhoneGlucoseSource.EXTRA_SOURCE_RESET, false)) {
                 bgDataList.clear();
+                calDataList.clear();
                 bgGraphBuilder = null;
                 datetime = 0;
                 sgvLevel = 0;

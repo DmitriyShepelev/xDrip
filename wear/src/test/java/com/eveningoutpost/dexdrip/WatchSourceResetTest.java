@@ -18,16 +18,24 @@ public class WatchSourceResetTest extends RobolectricTestWithConfig {
 
         Home standard = new Home();
         standard.bgDataList.add(oldReading);
+        standard.calDataList.add(oldReading);
+        standard.treatsDataList.add(oldReading);
         standard.datetime = oldReading.timestamp;
         standard.new MessageReceiver().onReceive(null, reset);
         assertTrue(standard.bgDataList.isEmpty());
+        assertTrue(standard.calDataList.isEmpty());
+        assertEquals(1, standard.treatsDataList.size());
         assertEquals(0, standard.datetime, 0);
 
         BIGChart bigChart = new BIGChart();
         bigChart.bgDataList.add(oldReading);
+        bigChart.calDataList.add(oldReading);
+        bigChart.treatsDataList.add(oldReading);
         bigChart.datetime = oldReading.timestamp;
         bigChart.new MessageReceiver().onReceive(null, reset);
         assertTrue(bigChart.bgDataList.isEmpty());
+        assertTrue(bigChart.calDataList.isEmpty());
+        assertEquals(1, bigChart.treatsDataList.size());
         assertEquals(0, bigChart.datetime, 0);
 
         CircleWatchface circle = new CircleWatchface();
