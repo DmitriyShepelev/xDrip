@@ -108,7 +108,7 @@ public class AlertPlayer {
     public static final String CUSTOM_NOTIFICATION_SNOOZE_ENABLED = "custom_notification_snooze_enabled";
     public static final String CUSTOM_NOTIFICATION_SNOOZE_MINUTES = "custom_notification_snooze_minutes";
     public static final int DEFAULT_ALERT_SNOOZE_MINUTES = -1;
-    public static final int DEFAULT_CUSTOM_NOTIFICATION_SNOOZE_MINUTES = 30;
+    public static final int DEFAULT_CUSTOM_NOTIFICATION_SNOOZE_MINUTES = 120;
     public static final int MIN_CUSTOM_NOTIFICATION_SNOOZE_MINUTES = 5;
     public static final int MAX_CUSTOM_NOTIFICATION_SNOOZE_MINUTES = 120;
     private volatile MediaPlayer mediaPlayer = null;
@@ -191,7 +191,9 @@ public class AlertPlayer {
 
     //  default signature for user initiated interactive snoozes only
     public synchronized void Snooze(Context ctx, int repeatTime) {
-        Snooze(ctx, repeatTime, true);
+        if (ActiveBgAlert.getOnly() != null) {
+            Snooze(ctx, repeatTime, true);
+        }
         //   if (Home.get_forced_wear() && Pref.getBooleanDefaultFalse("bg_notifications") ) {
         SendData(ctx, ListenerService.WEARABLE_SNOOZE_ALERT, ("" + repeatTime).getBytes(StandardCharsets.UTF_8));
         //   }

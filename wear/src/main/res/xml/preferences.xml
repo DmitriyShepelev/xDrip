@@ -78,7 +78,7 @@
             android:summary="@string/pref_summary_custom_notification_snooze"
             android:title="@string/pref_custom_notification_snooze" />
         <ListPreference
-            android:defaultValue="30"
+            android:defaultValue="120"
             android:dependency="custom_notification_snooze_enabled"
             android:entries="@array/notification_snooze_minutes"
             android:entryValues="@array/notification_snooze_minute_values"

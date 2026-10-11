@@ -231,6 +231,8 @@
     <string name="notify_collector_started">%1$s Collector Started on Watch</string>
     <string name="notify_low_predicted_in_n_mins">Low predicted in %1$d mins.</string>
     <string name="snooze">Snooze</string>
+    <string name="snooze_phone_alert">Snooze phone alert</string>
+    <string name="snooze_phone_alert_summary">Choose a duration to snooze the active glucose alert on your connected phone.</string>
     <string name="no_active_alert_exists">No active alert exists</string>
     <string name="active_alert_exists_named">Active alert exists named</string>
     <string name="bracket_not_snoozed">(not snoozed)</string>
