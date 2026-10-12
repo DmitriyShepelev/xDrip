@@ -83,6 +83,7 @@ public class DualG6Test extends RobolectricTestWithConfig {
         clearQueue();
         ActiveAndroid.dispose();
         new File(base.getFilesDir(), "dual-g6.json").delete();
+        base.getSharedPreferences("dual_g6_phone_epoch", Context.MODE_PRIVATE).edit().clear().commit();
         DualG6.initialize(base, false);
         xdrip.setContextAlways(base);
         field(Pref.class, "prefs").set(null, null);
@@ -843,6 +844,7 @@ public class DualG6Test extends RobolectricTestWithConfig {
 
     @Test
     public void firstRunIsDisabledAndPreservesLegacyStores() {
+        base.getSharedPreferences("dual_g6_phone_epoch", Context.MODE_PRIVATE).edit().clear().commit();
         new File(base.getFilesDir(), "dual-g6.json").delete();
         DualG6.initialize(base, false);
         assertFalse(DualG6.current().enabled);
@@ -859,21 +861,44 @@ public class DualG6Test extends RobolectricTestWithConfig {
     }
 
     @Test
-    public void losingThePairConfigurationRotatesPhoneEpochWithoutReusingOldGeneration() {
-        String original = DualG6.phoneEpoch();
+    public void missingPairConfigurationStopsBothCollectorsRatherThanMixingHistories() throws Exception {
+        DualG6.State selected = pair.select(1);
+        DualG6.write(base, selected);
+        activate(false);
+        assertEquals("DualG6.db", DualG6.databaseName());
+        assertEquals(pair.second, Pref.getString("dex_txid", ""));
         new File(base.getFilesDir(), "dual-g6.json").delete();
-        DualG6.initialize(base, false);
-        assertNotEquals(original, DualG6.phoneEpoch());
-        String replacement = DualG6.phoneEpoch();
-        DualG6.initialize(base, true);
-        try {
-            DualG6.phoneEpoch();
-            fail("Second collector created a competing phone identity");
-        } catch (IllegalStateException expected) {
-            assertTrue(expected.getMessage().contains("unavailable"));
+        for (boolean secondaryProcess : new boolean[]{false, true}) {
+            try {
+                DualG6.initialize(base, secondaryProcess);
+                fail("A missing pair was treated as an unconfigured collector");
+            } catch (IllegalStateException expected) {
+                assertTrue(expected.getMessage().contains("pair is missing"));
+            }
         }
-        DualG6.initialize(base, false);
-        assertEquals(replacement, DualG6.phoneEpoch());
+        try {
+            DualG6.current();
+            fail("Missing pair allowed collection to continue");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("pair is missing"));
+        }
+        DualG6.write(base, selected);
+        activate(false);
+        assertEquals("DualG6.db", DualG6.databaseName());
+        assertEquals(pair.second, Pref.getString("dex_txid", ""));
+    }
+
+    @Test
+    public void pairLossBeforeFirstRestartStillCannotBeMistakenForFreshInstallation() {
+        base.getSharedPreferences("dual_g6_phone_epoch", Context.MODE_PRIVATE).edit().clear().commit();
+        DualG6.write(base, pair);
+        new File(base.getFilesDir(), "dual-g6.json").delete();
+        try {
+            DualG6.read(base);
+            fail("Saving the pair did not record its histories before restart");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("pair is missing"));
+        }
     }
 
     @Test
@@ -935,6 +960,29 @@ public class DualG6Test extends RobolectricTestWithConfig {
             fail("Default switched without persisting glucose alert definitions");
         } catch (IllegalStateException expected) {
             assertTrue(expected.getMessage().contains("preserve glucose alerts"));
+        }
+        assertEquals(pair.generation, DualG6.current().generation);
+        assertTrue(DualG6.collectorAllowed());
+    }
+
+    @Test
+    public void failedNativeStateFlushDoesNotSwitchDefaultOrStopItsCollector() throws Exception {
+        Field store = field(PersistentStore.class, "prefs");
+        SharedPreferences original = (SharedPreferences) store.get(null);
+        SharedPreferences failed = org.mockito.Mockito.mock(SharedPreferences.class);
+        SharedPreferences.Editor editor = org.mockito.Mockito.mock(SharedPreferences.Editor.class);
+        org.mockito.Mockito.when(failed.edit()).thenReturn(editor);
+        org.mockito.Mockito.when(editor.commit()).thenReturn(false);
+        store.set(null, failed);
+        try {
+            try {
+                DualG6.restart(base, pair.select(1));
+                fail("Default switched without saving native sensor state");
+            } catch (IllegalStateException expected) {
+                assertTrue(expected.getMessage().contains("preserve G6 sensor session state"));
+            }
+        } finally {
+            store.set(null, original);
         }
         assertEquals(pair.generation, DualG6.current().generation);
         assertTrue(DualG6.collectorAllowed());

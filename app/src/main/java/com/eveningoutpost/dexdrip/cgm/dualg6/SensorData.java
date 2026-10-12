@@ -94,7 +94,9 @@ public final class SensorData {
             } else {
                 throw new IllegalArgumentException("Unknown sensor command");
             }
-            PersistentStore.commit();
+            if (!PersistentStore.commit()) {
+                throw new IllegalStateException("Cannot save G6 sensor command state");
+            }
         });
         Bundle result = new Bundle();
         result.putString("result", "Queued for this transmitter's next connection");

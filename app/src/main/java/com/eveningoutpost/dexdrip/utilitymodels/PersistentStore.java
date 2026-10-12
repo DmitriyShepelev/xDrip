@@ -157,8 +157,8 @@ public class PersistentStore {
     }
 
     @SuppressLint("ApplySharedPref")
-    public static void commit() {
-        prefs.edit().commit();
+    public static boolean commit() {
+        return prefs.edit().commit();
     }
 
     public static void cleanupOld(final String prefix) {

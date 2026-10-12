@@ -29,6 +29,9 @@ break graph lines. Native session start (including the printed G6 code or `0000`
 stop and fingerstick calibration controls explicitly name the target transmitter;
 commands wait for its next connection and normal G6 warmup still applies.
 Transmitter IDs cannot be reassigned to another configured history.
+If the saved pair configuration is missing while its histories remain, collection
+stops rather than assigning either transmitter to the wrong history. Restore
+the matching pair configuration before collecting again.
 
 Disabling stops the other collector and retains both histories; single-sensor
 native G6 operation continues with the last explicitly selected default. Saved

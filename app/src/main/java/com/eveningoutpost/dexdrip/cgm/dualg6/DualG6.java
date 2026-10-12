@@ -106,8 +106,7 @@ public final class DualG6 {
         SharedPreferences prefs = context.getSharedPreferences("dual_g6_phone_epoch", Context.MODE_PRIVATE);
         String epoch = prefs.getString("id", "");
         boolean configured = !startup.first.isEmpty();
-        boolean lostPair = !configured && prefs.getBoolean("configured_seen", false);
-        if (lostPair || epoch.isEmpty()) {
+        if (epoch.isEmpty()) {
             epoch = java.util.UUID.randomUUID().toString();
             if (!prefs.edit().putString("id", epoch)
                     .putBoolean("configured_seen", configured).commit()) {
@@ -253,14 +252,18 @@ public final class DualG6 {
         AtomicFile file = file(context);
         try (FileOutputStream lockFile = new FileOutputStream(new File(context.getFilesDir(), "dual-g6.lock"), true);
              FileLock ignored = lockFile.getChannel().lock()) {
-            return readLocked(file);
+            return readLocked(file, context);
         } catch (IOException | JSONException | IllegalArgumentException e) {
             throw new IllegalStateException("Cannot read sensor configuration; collection is stopped", e);
         }
     }
 
-    private static State readLocked(AtomicFile file) throws IOException, JSONException {
+    private static State readLocked(AtomicFile file, Context context) throws IOException, JSONException {
         if (!file.getBaseFile().exists() && !new File(file.getBaseFile().getPath() + ".bak").exists()) {
+            if (context.getSharedPreferences("dual_g6_phone_epoch", Context.MODE_PRIVATE)
+                    .getBoolean("configured_seen", false)) {
+                throw new IllegalStateException("Saved G6 sensor pair is missing; restore its configuration before collecting");
+            }
             return new State(false, "", "", 0, 0);
         }
         JSONObject json = new JSONObject(new String(file.readFully(), StandardCharsets.UTF_8));
@@ -275,7 +278,7 @@ public final class DualG6 {
              FileLock ignored = lockFile.getChannel().lock()) {
             State state;
             try {
-                state = readLocked(file);
+                state = readLocked(file, context);
             } catch (JSONException | IllegalArgumentException e) {
                 throw new IllegalStateException("Cannot read sensor configuration; collection is stopped", e);
             }
@@ -305,6 +308,13 @@ public final class DualG6 {
             stream = file.startWrite();
             stream.write(json.toString().getBytes(StandardCharsets.UTF_8));
             file.finishWrite(stream);
+            if (!state.first.isEmpty()) {
+                SharedPreferences prefs = context.getSharedPreferences("dual_g6_phone_epoch", Context.MODE_PRIVATE);
+                if (!prefs.getBoolean("configured_seen", false)
+                        && !prefs.edit().putBoolean("configured_seen", true).commit()) {
+                    throw new IllegalStateException("Cannot record configured G6 sensor histories");
+                }
+            }
         } catch (IOException | JSONException e) {
             if (stream != null) file.failWrite(stream);
             throw new IllegalStateException("Cannot save sensor configuration", e);
@@ -353,7 +363,9 @@ public final class DualG6 {
         if (!com.eveningoutpost.dexdrip.models.AlertType.toSettings(context)) {
             throw new IllegalStateException("Cannot preserve glucose alerts");
         }
-        com.eveningoutpost.dexdrip.utilitymodels.PersistentStore.commit();
+        if (!com.eveningoutpost.dexdrip.utilitymodels.PersistentStore.commit()) {
+            throw new IllegalStateException("Cannot preserve G6 sensor session state");
+        }
         Intent intent = new Intent(context, Home.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         PendingIntent pending = PendingIntent.getActivity(context, 8813, intent,
                 PendingIntent.FLAG_CANCEL_CURRENT | PendingIntent.FLAG_IMMUTABLE);
