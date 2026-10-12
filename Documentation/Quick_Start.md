@@ -20,7 +20,8 @@ The single **Default** selector controls all glucose outputs: alarms, speech,
 uploads, AndroidAPS/local broadcasts, calibration screens and watch sync.
 Changing the default, enabling or disabling the feature briefly restarts xDrip
 and both collectors. Check the selected source and its current reading after
-restart. There is **no automatic fallback**, averaging or substitution if the
+restart; Android may delay that restart when exact alarms are unavailable.
+There is **no automatic fallback**, averaging or substitution if the
 default is stale, warming up, stopped or unavailable.
 
 Both current readings and separate 24-hour graphs are available on the Sensors

@@ -1135,6 +1135,27 @@ public class DualG6Test extends RobolectricTestWithConfig {
     }
 
     @Test
+    public void deniedExactAlarmStillSchedulesInexactRestartAfterSwitch() {
+        AlarmManager alarms = org.mockito.Mockito.mock(AlarmManager.class);
+        org.mockito.Mockito.doThrow(new SecurityException("Exact alarms not allowed"))
+                .when(alarms).setExact(org.mockito.Mockito.eq(AlarmManager.RTC_WAKEUP),
+                        org.mockito.Mockito.anyLong(), org.mockito.Mockito.any(PendingIntent.class));
+        Context context = new ContextWrapper(base) {
+            @Override
+            public Object getSystemService(String name) {
+                return Context.ALARM_SERVICE.equals(name) ? alarms : super.getSystemService(name);
+            }
+        };
+
+        DualG6.restart(context, pair.select(1));
+
+        org.mockito.Mockito.verify(alarms).set(org.mockito.Mockito.eq(AlarmManager.RTC_WAKEUP),
+                org.mockito.Mockito.anyLong(), org.mockito.Mockito.any(PendingIntent.class));
+        assertEquals(1, DualG6.current().defaultProfile);
+        assertFalse(DualG6.collectorAllowed());
+    }
+
+    @Test
     public void failedNativeStorePreflightCannotChangeSensorOrQueueACommand() throws Exception {
         Field store = field(PersistentStore.class, "prefs");
         SharedPreferences original = (SharedPreferences) store.get(null);

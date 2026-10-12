@@ -419,7 +419,13 @@ public final class DualG6 {
         PendingIntent pending = PendingIntent.getActivity(context, 8813, intent,
                 PendingIntent.FLAG_CANCEL_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        alarms.setExact(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 1500, pending);
+        long restartAt = System.currentTimeMillis() + 1500;
+        try {
+            alarms.setExact(AlarmManager.RTC_WAKEUP, restartAt, pending);
+        } catch (SecurityException e) {
+            android.util.Log.e("DualG6", "Exact restart alarm denied; scheduling an inexact restart", e);
+            alarms.set(AlarmManager.RTC_WAKEUP, restartAt, pending);
+        }
         Process.killProcess(Process.myPid());
     }
 
