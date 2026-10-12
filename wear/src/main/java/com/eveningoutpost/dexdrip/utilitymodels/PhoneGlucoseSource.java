@@ -36,6 +36,10 @@ public final class PhoneGlucoseSource {
 
     private PhoneGlucoseSource() { }
 
+    public static synchronized void recoverPendingReset() {
+        completePendingReset();
+    }
+
     public static synchronized boolean accept(DataMap data, boolean glucoseState) {
         return accept(data, glucoseState, null);
     }

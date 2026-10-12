@@ -314,6 +314,36 @@ public class PhoneGlucoseSourceTest extends RobolectricTestWithConfig {
     }
 
     @Test
+    public void startupRecoversPendingResetWithoutAnotherPhonePacket() {
+        String oldEpoch = "00000000-0000-4000-8000-000000000001";
+        String replacementEpoch = "00000000-0000-4000-8000-000000000002";
+        DataMap old = sourceWithEpoch(8, "8HAB12", oldEpoch);
+        assertTrue(PhoneGlucoseSource.accept(old, true, "old-phone"));
+        Sensor.create(System.currentTimeMillis() - 3600000);
+        reading(111);
+        Treatments treatment = new Treatments();
+        treatment.uuid = "offline-meal";
+        treatment.carbs = 20;
+        treatment.save();
+
+        assertTrue(PersistentStore.edit()
+                .putString("dual-g6-phone-epoch", replacementEpoch)
+                .putString("dual-g6-phone-node", "new-phone")
+                .putStringSet("dual-g6-retired-epochs", Collections.singleton(oldEpoch))
+                .putStringSet("dual-g6-retired-nodes", Collections.singleton("old-phone"))
+                .putLong("dual-g6-phone-generation", 1)
+                .putString("dual-g6-phone-transmitter", "8HCD34")
+                .putBoolean("dual-g6-source-reset-pending", true).commit());
+        PhoneGlucoseSource.recoverPendingReset();
+
+        assertFalse(PersistentStore.getBoolean("dual-g6-source-reset-pending"));
+        assertEquals(0, new Select().from(BgReading.class).count());
+        assertNull(Sensor.currentSensor());
+        assertEquals(1, new Select().from(Treatments.class).count());
+        assertFalse(PhoneGlucoseSource.accept(old, true, "old-phone"));
+    }
+
+    @Test
     public void failedGlucoseDeletionKeepsResetPendingUntilOldRowsAreGone() {
         String first = "00000000-0000-4000-8000-000000000001";
         String second = "00000000-0000-4000-8000-000000000002";
