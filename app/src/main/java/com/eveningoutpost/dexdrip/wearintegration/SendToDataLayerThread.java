@@ -135,10 +135,10 @@ class SendToDataLayerThread extends AsyncTask<DataMap,Void,Void> {
                     state = 9;
                 }
             }
-            state = 0;
         } catch (Exception e) {
             UserError.Log.e(TAG, "Got exception in sendToWear: " + e.toString());
         } finally {
+            state = 0;
             lastlock=0;
             lock.unlock();
         }

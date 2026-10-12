@@ -134,13 +134,13 @@ public final class PhoneGlucoseSource {
         new Delete().from(TransmitterData.class).execute();
         new Delete().from(SensorSendQueue.class).execute();
         new Delete().from(Sensor.class).execute();
-        if (!PersistentStore.edit().putBoolean(RESET_PENDING, false).commit()) {
-            throw new IllegalStateException("Cannot complete watch glucose source reset");
-        }
         LocalBroadcastManager.getInstance(xdrip.getAppContext()).sendBroadcast(
                 new Intent(Intent.ACTION_SEND).putExtra(EXTRA_SOURCE_RESET, true));
         BgTileService.refresh();
         CustomComplicationProviderService.refresh();
+        if (!PersistentStore.edit().putBoolean(RESET_PENDING, false).commit()) {
+            throw new IllegalStateException("Cannot complete watch glucose source reset");
+        }
     }
 
     private static boolean validEpoch(String epoch) {

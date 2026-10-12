@@ -1,11 +1,11 @@
 package com.eveningoutpost.dexdrip.cgm.dualg6;
 
+import android.app.AlarmManager;
+import android.app.PendingIntent;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.app.AlarmManager;
-import android.app.PendingIntent;
 import android.os.Bundle;
 
 import com.activeandroid.ActiveAndroid;
@@ -32,6 +32,7 @@ import com.eveningoutpost.dexdrip.utilitymodels.Inevitable;
 import com.eveningoutpost.dexdrip.utilitymodels.PersistentStore;
 import com.eveningoutpost.dexdrip.utilitymodels.Pref;
 import com.eveningoutpost.dexdrip.utilitymodels.SensorSendQueue;
+import com.eveningoutpost.dexdrip.utilitymodels.SendXdripBroadcast;
 import com.eveningoutpost.dexdrip.utilitymodels.UploaderQueue;
 import com.eveningoutpost.dexdrip.utilitymodels.UploaderTask;
 import com.eveningoutpost.dexdrip.xdrip;
@@ -453,6 +454,67 @@ public class DualG6Test extends RobolectricTestWithConfig {
         int before = Shadows.shadowOf(RuntimeEnvironment.getApplication()).getBroadcastIntents().size();
         BgSendQueue.handleNewBgReading(BgReading.last(), "create", xdrip.getAppContext(), false, true);
         assertEquals(before, Shadows.shadowOf(RuntimeEnvironment.getApplication()).getBroadcastIntents().size());
+    }
+
+    @Test
+    public void defaultSwitchCannotCommitWhileOldGlucoseBroadcastIsDispatching() throws Exception {
+        Context original = xdrip.getAppContext();
+        int before = aapsBroadcasts().size();
+        CountDownLatch dispatching = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        CountDownLatch switched = new CountDownLatch(1);
+        AtomicReference<Throwable> error = new AtomicReference<>();
+        xdrip.setContextAlways(new ContextWrapper(original) {
+            @Override
+            public void sendBroadcast(Intent intent, String permission) {
+                dispatching.countDown();
+                try {
+                    if (!release.await(5, TimeUnit.SECONDS)) {
+                        throw new AssertionError("Glucose broadcast was never released");
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new AssertionError(e);
+                }
+                super.sendBroadcast(intent, permission);
+            }
+        });
+        Thread sender = new Thread(() -> {
+            try {
+                SendXdripBroadcast.send(new Intent(
+                        com.eveningoutpost.dexdrip.utilitymodels.Intents.ACTION_NEW_BG_ESTIMATE), new Bundle());
+            } catch (Throwable e) {
+                error.set(e);
+            }
+        });
+        Thread switcher = new Thread(() -> {
+            try {
+                DualG6.write(base, pair.select(1));
+            } catch (Throwable e) {
+                error.set(e);
+            } finally {
+                switched.countDown();
+            }
+        });
+        try {
+            sender.start();
+            assertTrue(dispatching.await(5, TimeUnit.SECONDS));
+            switcher.start();
+            assertFalse("Default switched before the prior glucose dispatch finished",
+                    switched.await(200, TimeUnit.MILLISECONDS));
+        } finally {
+            release.countDown();
+            sender.join(5000);
+            if (switcher.getState() != Thread.State.NEW) switcher.join(5000);
+            xdrip.setContextAlways(original);
+        }
+        assertFalse(sender.isAlive());
+        assertFalse(switcher.isAlive());
+        assertNull(error.get());
+        assertEquals(before + 1, aapsBroadcasts().size());
+        SendXdripBroadcast.send(new Intent(
+                com.eveningoutpost.dexdrip.utilitymodels.Intents.ACTION_NEW_BG_ESTIMATE), new Bundle());
+        assertEquals(before + 1, aapsBroadcasts().size());
     }
 
     @Test

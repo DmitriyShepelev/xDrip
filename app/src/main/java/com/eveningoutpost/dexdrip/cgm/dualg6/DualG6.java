@@ -237,6 +237,10 @@ public final class DualG6 {
                 && (!enabledAtStartup() || nativeSettings(prefs));
     }
 
+    public static synchronized void withDefaultOutput(Runnable output) {
+        if (outputsAllowed()) output.run();
+    }
+
     public static boolean acceptsTransmitterId(String id) {
         return !configuredAtStartup() || transmitterId().equals(normalizeId(id));
     }

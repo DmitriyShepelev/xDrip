@@ -285,7 +285,19 @@ public class PhoneGlucoseSourceTest extends RobolectricTestWithConfig {
         DataMap old = sourceWithEpoch(8, "8HAB12", first);
         DataMap replacement = sourceWithEpoch(1, "8HCD34", second);
         assertTrue(PhoneGlucoseSource.accept(old, true, "old-phone"));
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
         reading(111);
+        AtomicInteger resets = new AtomicInteger();
+        LocalBroadcastManager messages = LocalBroadcastManager.getInstance(RuntimeEnvironment.getApplication());
+        BroadcastReceiver receiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                if (intent.getBooleanExtra(PhoneGlucoseSource.EXTRA_SOURCE_RESET, false)) {
+                    resets.incrementAndGet();
+                }
+            }
+        };
+        messages.registerReceiver(receiver, new IntentFilter(Intent.ACTION_SEND));
         Field field = PersistentStore.class.getDeclaredField("prefs");
         field.setAccessible(true);
         SharedPreferences stored = (SharedPreferences) field.get(null);
@@ -300,6 +312,8 @@ public class PhoneGlucoseSourceTest extends RobolectricTestWithConfig {
             assertTrue(PersistentStore.getBoolean("dual-g6-source-reset-pending"));
             assertEquals(second, PersistentStore.getString("dual-g6-phone-epoch"));
             assertEquals(0, new Select().from(BgReading.class).count());
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            assertEquals(1, resets.get());
             try {
                 PhoneGlucoseSource.accept(old, true, "old-phone");
                 fail("Accepted retired glucose while the reset was pending");
@@ -308,6 +322,7 @@ public class PhoneGlucoseSourceTest extends RobolectricTestWithConfig {
             }
         } finally {
             field.set(null, stored);
+            messages.unregisterReceiver(receiver);
         }
         assertFalse(PhoneGlucoseSource.accept(old, true, "old-phone"));
         assertFalse(PersistentStore.getBoolean("dual-g6-source-reset-pending"));
