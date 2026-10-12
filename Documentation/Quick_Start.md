@@ -46,6 +46,8 @@ source-epoch support, reset watch glucose history before relying on its display.
 Older Wear builds require a manual glucose-history reset after changing default.
 Inbound watch glucose and collector-takeover requests are ignored in two-G6 mode.
 Local histories are never merged.
+Pending treatment and fingerstick uploads remain in the old profile when the
+default changes; they may not upload until that profile becomes the default again.
 This feature does not install or update phone/watch apps.
 Legacy database/cloud backups export only the selected profile, not both
 histories or the native session-state/pair-configuration files. Keep separate

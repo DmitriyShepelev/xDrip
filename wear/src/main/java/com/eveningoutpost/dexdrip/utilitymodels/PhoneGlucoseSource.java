@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 
 import com.activeandroid.query.Delete;
+import com.activeandroid.query.Select;
 import com.eveningoutpost.dexdrip.models.BgReading;
 import com.eveningoutpost.dexdrip.models.Calibration;
 import com.eveningoutpost.dexdrip.models.Sensor;
@@ -109,6 +110,10 @@ public final class PhoneGlucoseSource {
         if (!PersistentStore.getBoolean(RESET_PENDING)) return;
         AlertPlayer.getPlayer().stopAlert(xdrip.getAppContext(), true, false);
         BgReading.deleteALL();
+        if (new Select().from(BgSendQueue.class).count() != 0
+                || new Select().from(BgReading.class).count() != 0) {
+            throw new IllegalStateException("Cannot clear previous watch glucose history");
+        }
         new Delete().from(CalibrationSendQueue.class).execute();
         new Delete().from(Calibration.class).execute();
         new Delete().from(TransmitterData.class).execute();

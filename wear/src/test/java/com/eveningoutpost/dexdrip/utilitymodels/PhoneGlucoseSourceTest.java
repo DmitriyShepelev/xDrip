@@ -9,6 +9,7 @@ import android.os.Looper;
 
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 
+import com.activeandroid.ActiveAndroid;
 import com.activeandroid.query.Delete;
 import com.activeandroid.query.Select;
 import com.eveningoutpost.dexdrip.RobolectricTestWithConfig;
@@ -310,6 +311,34 @@ public class PhoneGlucoseSourceTest extends RobolectricTestWithConfig {
         assertFalse(PhoneGlucoseSource.accept(old, true, "old-phone"));
         assertFalse(PersistentStore.getBoolean("dual-g6-source-reset-pending"));
         assertTrue(PhoneGlucoseSource.accept(replacement, true, "new-phone"));
+    }
+
+    @Test
+    public void failedGlucoseDeletionKeepsResetPendingUntilOldRowsAreGone() {
+        String first = "00000000-0000-4000-8000-000000000001";
+        String second = "00000000-0000-4000-8000-000000000002";
+        DataMap old = sourceWithEpoch(8, "8HAB12", first);
+        DataMap replacement = sourceWithEpoch(1, "8HCD34", second);
+        assertTrue(PhoneGlucoseSource.accept(old, true, "old-phone"));
+        reading(111);
+        ActiveAndroid.getDatabase().execSQL("CREATE TRIGGER reject_old_glucose_delete "
+                + "BEFORE DELETE ON BgReadings BEGIN SELECT RAISE(ABORT, 'simulated delete failure'); END");
+        try {
+            try {
+                PhoneGlucoseSource.accept(replacement, true, "new-phone");
+                fail("New source accepted while old glucose deletion failed");
+            } catch (IllegalStateException expected) {
+                assertTrue(expected.getMessage().contains("Cannot clear previous watch glucose history"));
+            }
+            assertTrue(PersistentStore.getBoolean("dual-g6-source-reset-pending"));
+            assertEquals(1, new Select().from(BgReading.class).count());
+            assertEquals(second, PersistentStore.getString("dual-g6-phone-epoch"));
+        } finally {
+            ActiveAndroid.getDatabase().execSQL("DROP TRIGGER reject_old_glucose_delete");
+        }
+        assertFalse(PhoneGlucoseSource.accept(old, true, "old-phone"));
+        assertEquals(0, new Select().from(BgReading.class).count());
+        assertFalse(PersistentStore.getBoolean("dual-g6-source-reset-pending"));
     }
 
     @Test
