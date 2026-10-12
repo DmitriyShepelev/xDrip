@@ -389,6 +389,26 @@ public class DualG6Test extends RobolectricTestWithConfig {
     }
 
     @Test
+    public void unrelatedMainBroadcastsSurviveInvalidGlucoseSettingsButSecondaryCannotBroadcast() throws Exception {
+        Context delegate = org.mockito.Mockito.mock(Context.class);
+        CollectorContext guarded = new CollectorContext(delegate);
+        Pref.setString("dex_collection_method", "NSEmulator");
+        assertFalse(DualG6.outputsAllowed());
+        Intent status = new Intent("com.eveningoutpost.dexdrip.UNRELATED_STATUS");
+        guarded.sendBroadcast(status);
+        guarded.sendBroadcast(status, "com.eveningoutpost.dexdrip.permission.STATUS");
+        org.mockito.Mockito.verify(delegate).sendBroadcast(status);
+        org.mockito.Mockito.verify(delegate).sendBroadcast(status,
+                "com.eveningoutpost.dexdrip.permission.STATUS");
+
+        activate(true);
+        new CollectorContext(delegate).sendBroadcast(status);
+        new CollectorContext(delegate).sendBroadcast(status,
+                "com.eveningoutpost.dexdrip.permission.STATUS");
+        org.mockito.Mockito.verifyNoMoreInteractions(delegate);
+    }
+
+    @Test
     public void changedDefaultBroadcastsOnlyItsOwnSensorWhileOtherStillCollects() throws Exception {
         long time = JoH.tsl();
         reading(111, time);
@@ -421,16 +441,26 @@ public class DualG6Test extends RobolectricTestWithConfig {
         com.eveningoutpost.dexdrip.wearintegration.WatchUpdaterService service =
                 org.robolectric.Robolectric.buildService(
                         com.eveningoutpost.dexdrip.wearintegration.WatchUpdaterService.class).get();
+        field(service.getClass(), "mPrefs").set(service, Pref.getInstance());
         com.google.android.gms.wearable.DataMap data = new com.google.android.gms.wearable.DataMap();
         data.putBoolean("enable_wearG5", true);
         data.putBoolean("force_wearG5", true);
+        data.putString("node_wearG5", "other-watch");
         data.putString("dex_txid", pair.second);
+        data.putBoolean("bg_notifications_watch", true);
+        data.putBoolean("persistent_high_alert_enabled_watch", true);
+        data.putBoolean("show_wear_treatments", true);
         java.lang.reflect.Method preferences = service.getClass().getDeclaredMethod("syncPrefData",
                 com.google.android.gms.wearable.DataMap.class);
         preferences.setAccessible(true);
         preferences.invoke(service, data);
         assertFalse(Pref.getBooleanDefaultFalse("enable_wearG5"));
+        assertFalse(Pref.getBooleanDefaultFalse("force_wearG5"));
+        assertEquals("", Pref.getString("node_wearG5", ""));
         assertEquals(pair.first, Pref.getString("dex_txid", ""));
+        assertTrue(Pref.getBooleanDefaultFalse("bg_notifications_watch"));
+        assertTrue(Pref.getBooleanDefaultFalse("show_wear_treatments"));
+        assertTrue(PersistentStore.getBoolean("persistent_high_alert_enabled_watch"));
         java.lang.reflect.Method readings = service.getClass().getDeclaredMethod("syncBgReadingsData",
                 com.google.android.gms.wearable.DataMap.class);
         readings.setAccessible(true);

@@ -60,12 +60,12 @@ public final class CollectorContext extends ContextWrapper {
 
     @Override
     public void sendBroadcast(Intent intent) {
-        if (DualG6.outputsAllowed()) super.sendBroadcast(intent);
+        if (!DualG6.isSecondary()) super.sendBroadcast(intent);
     }
 
     @Override
     public void sendBroadcast(Intent intent, String permission) {
-        if (DualG6.outputsAllowed()) super.sendBroadcast(intent, permission);
+        if (!DualG6.isSecondary()) super.sendBroadcast(intent, permission);
     }
 
     @Override

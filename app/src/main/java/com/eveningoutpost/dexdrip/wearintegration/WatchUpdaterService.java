@@ -255,10 +255,7 @@ public class WatchUpdaterService extends WearableListenerService implements
     }
 
     private void syncPrefData(DataMap dataMap) {
-        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.enabledAtStartup()) {
-            // A watch cannot change the selected transmitter or take over either collector.
-            return;
-        }
+        boolean dualCollection = com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.enabledAtStartup();
         boolean enable_wearG5 = dataMap.getBoolean("enable_wearG5", false);
         boolean force_wearG5 = dataMap.getBoolean("force_wearG5", false);
         String node_wearG5 = dataMap.getString("node_wearG5", "");
@@ -279,7 +276,7 @@ public class WatchUpdaterService extends WearableListenerService implements
             prefs.apply();
             Log.d(TAG, "syncPrefData commit bridge_battery: " + bridge_battery);
             CheckBridgeBattery.checkBridgeBattery();
-            if (force_wearG5 && CheckBridgeBattery.checkForceWearBridgeBattery()) {
+            if (!dualCollection && force_wearG5 && CheckBridgeBattery.checkForceWearBridgeBattery()) {
                 force_wearG5 = false;
                 change = true;
                 Log.d(TAG, "syncPrefData disable_wearG5_on_lowbattery=true; switch force_wearG5:" + force_wearG5);
@@ -289,13 +286,13 @@ public class WatchUpdaterService extends WearableListenerService implements
             }
         }
 
-        if (!node_wearG5.equals(mPrefs.getString("node_wearG5", ""))) {
+        if (!dualCollection && !node_wearG5.equals(mPrefs.getString("node_wearG5", ""))) {
             change = true;
             prefs.putString("node_wearG5", node_wearG5);
             Log.d(TAG, "syncPrefData node_wearG5:" + node_wearG5);
         }
 
-        if (/*force_wearG5 &&*/ force_wearG5 != mPrefs.getBoolean("force_wearG5", false)) {
+        if (!dualCollection && force_wearG5 != mPrefs.getBoolean("force_wearG5", false)) {
             change = true;
             prefs.putBoolean("force_wearG5", force_wearG5);
             Log.d(TAG, "syncPrefData commit force_wearG5:" + force_wearG5);
@@ -320,7 +317,7 @@ public class WatchUpdaterService extends WearableListenerService implements
         PersistentStore.setBoolean("bg_notifications_watch", bg_notifications_watch);
         PersistentStore.setBoolean("persistent_high_alert_enabled_watch", persistent_high_alert_enabled_watch);
 
-        if (/*enable_wearG5 &&*/ enable_wearG5 != mPrefs.getBoolean("enable_wearG5", false)) {
+        if (!dualCollection && enable_wearG5 != mPrefs.getBoolean("enable_wearG5", false)) {
             change = true;
             prefs.putBoolean("enable_wearG5", enable_wearG5);
             Log.d(TAG, "syncPrefData commit enable_wearG5: " + enable_wearG5);
@@ -334,7 +331,7 @@ public class WatchUpdaterService extends WearableListenerService implements
 
         if (change) {
             prefs.apply();
-        } else if (!dex_txid.equals(mPrefs.getString("dex_txid", "default"))) {
+        } else if (!dualCollection && !dex_txid.equals(mPrefs.getString("dex_txid", "default"))) {
             sendPrefSettings();
             processConnect();
         }
