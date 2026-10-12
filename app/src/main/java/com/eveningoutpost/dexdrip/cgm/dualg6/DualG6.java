@@ -24,8 +24,10 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.channels.FileLock;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
@@ -40,6 +42,7 @@ public final class DualG6 {
     public static final int SECONDARY_NOTIFICATION = 8812;
     private static Context storage;
     private static State startup;
+    private static volatile State latestMainState;
     private static boolean secondary;
     private static SharedPreferences.OnSharedPreferenceChangeListener transmitterGuard;
     private static SharedPreferences guardedPreferences;
@@ -99,6 +102,7 @@ public final class DualG6 {
         storage = context;
         secondary = isSecondary;
         startup = read(context);
+        latestMainState = isSecondary ? null : startup;
         if (isSecondary) {
             phoneEpoch = null;
             return;
@@ -139,13 +143,37 @@ public final class DualG6 {
         String name = Build.VERSION.SDK_INT >= 28 ? Application.getProcessName() : null;
         if (name == null) {
             ActivityManager manager = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
-            if (manager != null && manager.getRunningAppProcesses() != null) {
-                for (ActivityManager.RunningAppProcessInfo process : manager.getRunningAppProcesses()) {
-                    if (process.pid == Process.myPid()) name = process.processName;
+            if (manager != null) {
+                try {
+                    java.util.List<ActivityManager.RunningAppProcessInfo> processes = manager.getRunningAppProcesses();
+                    if (processes != null) {
+                        for (ActivityManager.RunningAppProcessInfo process : processes) {
+                            if (process.pid == Process.myPid()) name = process.processName;
+                        }
+                    }
+                } catch (SecurityException e) {
+                    android.util.Log.e("DualG6", "Cannot list app processes", e);
                 }
             }
         }
+        if (name == null) {
+            try (FileInputStream cmdline = new FileInputStream("/proc/self/cmdline")) {
+                name = processNameFrom(cmdline);
+            } catch (IOException e) {
+                android.util.Log.e("DualG6", "Cannot read process name from /proc/self/cmdline", e);
+            }
+        }
         return secondaryProcessName(name, context.getPackageName());
+    }
+
+    static String processNameFrom(InputStream cmdline) throws IOException {
+        byte[] bytes = new byte[256];
+        int length = 0;
+        int next;
+        while (length < bytes.length && (next = cmdline.read()) > 0) {
+            bytes[length++] = (byte) next;
+        }
+        return length == 0 ? null : new String(bytes, 0, length, StandardCharsets.UTF_8).trim();
     }
 
     static boolean secondaryProcessName(String name, String packageName) {
@@ -160,7 +188,10 @@ public final class DualG6 {
 
     public static State current() {
         State state = lockedState.get();
-        return state != null ? state : read(storage == null ? xdrip.getAppContext() : storage);
+        if (state != null) return state;
+        // Only the main JVM writes configuration; the secondary must recheck it until shutdown.
+        if (!secondary && latestMainState != null) return latestMainState;
+        return read(storage == null ? xdrip.getAppContext() : storage);
     }
 
     public static int profile() {
@@ -308,6 +339,7 @@ public final class DualG6 {
             stream = file.startWrite();
             stream.write(json.toString().getBytes(StandardCharsets.UTF_8));
             file.finishWrite(stream);
+            if (!secondary) latestMainState = state;
         } catch (IOException | JSONException e) {
             if (stream != null) file.failWrite(stream);
             throw new IllegalStateException("Cannot save sensor configuration", e);

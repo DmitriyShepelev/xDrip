@@ -43,6 +43,7 @@ import org.json.JSONObject;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.lang.reflect.Field;
@@ -931,6 +932,33 @@ public class DualG6Test extends RobolectricTestWithConfig {
                 assertTrue(expected.getMessage().contains("Cannot identify"));
             }
         }
+    }
+
+    @Test
+    public void processNameFallbackReadsMainAndSecondaryCmdlines() throws Exception {
+        for (String name : Arrays.asList("com.eveningoutpost.dexdrip",
+                "com.eveningoutpost.dexdrip:dual_g6")) {
+            String cmdline = name + "\0remaining process arguments";
+            String parsed = DualG6.processNameFrom(new ByteArrayInputStream(
+                    cmdline.getBytes(StandardCharsets.UTF_8)));
+            assertEquals(name, parsed);
+            assertEquals(name.endsWith(DualG6.PROCESS_SUFFIX),
+                    DualG6.secondaryProcessName(parsed, "com.eveningoutpost.dexdrip"));
+        }
+        assertNull(DualG6.processNameFrom(new ByteArrayInputStream(new byte[0])));
+    }
+
+    @Test
+    public void mainOutputChecksUseCachedStateWithoutLockingTheConfigFile() throws Exception {
+        File lock = new File(base.getFilesDir(), "dual-g6.lock");
+        try (FileOutputStream stream = new FileOutputStream(lock, true);
+             java.nio.channels.FileLock ignored = stream.getChannel().lock()) {
+            assertTrue(DualG6.outputsAllowed());
+            assertEquals(pair.generation, DualG6.current().generation);
+        }
+        DualG6.write(base, pair.select(1));
+        assertFalse(DualG6.outputsAllowed());
+        assertEquals(2, DualG6.current().generation);
     }
 
     @Test
