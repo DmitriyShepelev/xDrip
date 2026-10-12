@@ -305,13 +305,6 @@ public final class DualG6 {
             json.put("second", state.second);
             json.put("default", state.defaultProfile);
             json.put("generation", state.generation);
-            if (!state.first.isEmpty()) {
-                SharedPreferences prefs = context.getSharedPreferences("dual_g6_phone_epoch", Context.MODE_PRIVATE);
-                if (!prefs.getBoolean("configured_seen", false)
-                        && !prefs.edit().putBoolean("configured_seen", true).commit()) {
-                    throw new IllegalStateException("Cannot record configured G6 sensor histories");
-                }
-            }
             stream = file.startWrite();
             stream.write(json.toString().getBytes(StandardCharsets.UTF_8));
             file.finishWrite(stream);

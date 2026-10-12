@@ -906,76 +906,15 @@ public class DualG6Test extends RobolectricTestWithConfig {
     }
 
     @Test
-    public void pairLossBeforeFirstRestartStillCannotBeMistakenForFreshInstallation() {
+    public void interruptedFirstPairPublishCanReopenOriginalCollector() {
         base.getSharedPreferences("dual_g6_phone_epoch", Context.MODE_PRIVATE).edit().clear().commit();
         DualG6.write(base, pair);
         new File(base.getFilesDir(), "dual-g6.json").delete();
-        try {
-            DualG6.read(base);
-            fail("Saving the pair did not record its histories before restart");
-        } catch (IllegalStateException expected) {
-            assertTrue(expected.getMessage().contains("pair is missing"));
-        }
-    }
-
-    @Test
-    public void failedPairMarkerSaveCannotPublishANewConfiguration() {
-        base.getSharedPreferences("dual_g6_phone_epoch", Context.MODE_PRIVATE).edit().clear().commit();
-        Context failing = new ContextWrapper(base) {
-            @Override
-            public SharedPreferences getSharedPreferences(String name, int mode) {
-                if (!"dual_g6_phone_epoch".equals(name)) return super.getSharedPreferences(name, mode);
-                SharedPreferences prefs = org.mockito.Mockito.mock(SharedPreferences.class);
-                SharedPreferences.Editor editor = org.mockito.Mockito.mock(SharedPreferences.Editor.class);
-                org.mockito.Mockito.when(prefs.edit()).thenReturn(editor);
-                org.mockito.Mockito.when(editor.putBoolean("configured_seen", true)).thenReturn(editor);
-                org.mockito.Mockito.when(editor.commit()).thenReturn(false);
-                return prefs;
-            }
-        };
-        try {
-            DualG6.write(failing, pair.select(1));
-            fail("Configuration changed even though its history marker could not be saved");
-        } catch (IllegalStateException expected) {
-            assertTrue(expected.getMessage().contains("Cannot record configured G6 sensor histories"));
-        }
-        assertEquals(pair.generation, DualG6.current().generation);
-        assertTrue(DualG6.collectorAllowed());
-    }
-
-    @Test
-    public void rejectedDefaultSwitchDoesNotScheduleAnUnwantedRestart() {
-        base.getSharedPreferences("dual_g6_phone_epoch", Context.MODE_PRIVATE).edit()
-                .putBoolean("configured_seen", false).commit();
-        AlarmManager alarms = org.mockito.Mockito.mock(AlarmManager.class);
-        Context failing = new ContextWrapper(base) {
-            @Override
-            public SharedPreferences getSharedPreferences(String name, int mode) {
-                if (!"dual_g6_phone_epoch".equals(name)) return super.getSharedPreferences(name, mode);
-                SharedPreferences prefs = org.mockito.Mockito.mock(SharedPreferences.class);
-                SharedPreferences.Editor editor = org.mockito.Mockito.mock(SharedPreferences.Editor.class);
-                org.mockito.Mockito.when(prefs.edit()).thenReturn(editor);
-                org.mockito.Mockito.when(editor.putBoolean("configured_seen", true)).thenReturn(editor);
-                org.mockito.Mockito.when(editor.commit()).thenReturn(false);
-                return prefs;
-            }
-
-            @Override
-            public Object getSystemService(String name) {
-                return Context.ALARM_SERVICE.equals(name) ? alarms : super.getSystemService(name);
-            }
-        };
-        try {
-            DualG6.restart(failing, pair.select(1));
-            fail("A failed pair-marker commit changed the default");
-        } catch (IllegalStateException expected) {
-            assertTrue(expected.getMessage().contains("Cannot record configured G6 sensor histories"));
-        }
-        org.mockito.Mockito.verify(alarms, org.mockito.Mockito.never()).setExact(
-                org.mockito.Mockito.anyInt(), org.mockito.Mockito.anyLong(),
-                org.mockito.Mockito.any(PendingIntent.class));
-        assertEquals(pair.generation, DualG6.current().generation);
-        assertTrue(DualG6.collectorAllowed());
+        DualG6.initialize(base, false);
+        assertEquals(0, DualG6.current().generation);
+        assertFalse(DualG6.current().enabled);
+        assertEquals("DexDrip.db", DualG6.databaseName());
+        assertEquals(pair.first, Pref.getString("dex_txid", ""));
     }
 
     @Test
@@ -1050,10 +989,17 @@ public class DualG6Test extends RobolectricTestWithConfig {
         SharedPreferences.Editor editor = org.mockito.Mockito.mock(SharedPreferences.Editor.class);
         org.mockito.Mockito.when(failed.edit()).thenReturn(editor);
         org.mockito.Mockito.when(editor.commit()).thenReturn(false);
+        AlarmManager alarms = org.mockito.Mockito.mock(AlarmManager.class);
+        Context context = new ContextWrapper(base) {
+            @Override
+            public Object getSystemService(String name) {
+                return Context.ALARM_SERVICE.equals(name) ? alarms : super.getSystemService(name);
+            }
+        };
         store.set(null, failed);
         try {
             try {
-                DualG6.restart(base, pair.select(1));
+                DualG6.restart(context, pair.select(1));
                 fail("Default switched without saving native sensor state");
             } catch (IllegalStateException expected) {
                 assertTrue(expected.getMessage().contains("preserve G6 sensor session state"));
@@ -1063,6 +1009,9 @@ public class DualG6Test extends RobolectricTestWithConfig {
         }
         assertEquals(pair.generation, DualG6.current().generation);
         assertTrue(DualG6.collectorAllowed());
+        org.mockito.Mockito.verify(alarms, org.mockito.Mockito.never()).setExact(
+                org.mockito.Mockito.anyInt(), org.mockito.Mockito.anyLong(),
+                org.mockito.Mockito.any(PendingIntent.class));
     }
 
     @Test
