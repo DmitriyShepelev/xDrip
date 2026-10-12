@@ -46,7 +46,8 @@ packets from the old source; treatments and settings remain.
 Matching phone and Wear builds also re-baseline the watch if phone app data is
 reset or the watch is paired to a different phone; delayed packets from the old
 installation remain rejected. An interrupted watch glucose reset finishes on
-the next watch app startup, even if the phone is offline. If reverting to an
+the next watch app startup, even if the phone is offline; the saved collector
+mode is restored before watch glucose resumes. If reverting to an
 older phone build without
 source-epoch support, reset watch glucose history before relying on its display.
 Older Wear builds require a manual glucose-history reset after changing default.

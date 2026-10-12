@@ -32,11 +32,25 @@ public final class PhoneGlucoseSource {
     private static final String OLD_NODES = "dual-g6-retired-nodes";
     private static final String GENERATION = "dual-g6-phone-generation";
     private static final String TRANSMITTER = "dual-g6-phone-transmitter";
+    private static final String SOURCE_MODE = "dual-g6-phone-source-mode";
     private static final String RESET_PENDING = "dual-g6-source-reset-pending";
 
     private PhoneGlucoseSource() { }
 
     public static synchronized void recoverPendingReset() {
+        String mode = PersistentStore.getString(SOURCE_MODE);
+        if (!mode.isEmpty()) {
+            if (!"enabled".equals(mode) && !"disabled".equals(mode)) {
+                throw new IllegalStateException("Invalid watch glucose collector mode");
+            }
+            boolean enabled = "enabled".equals(mode);
+            SharedPreferences.Editor prefs = Pref.getInstance().edit()
+                    .putBoolean("dual-g6-phone-source", enabled);
+            if (enabled) {
+                prefs.putBoolean("enable_wearG5", false).putBoolean("force_wearG5", false);
+            }
+            if (!prefs.commit()) throw new IllegalStateException("Cannot save watch glucose collector mode");
+        }
         completePendingReset();
     }
 
@@ -46,7 +60,7 @@ public final class PhoneGlucoseSource {
 
     public static synchronized boolean accept(DataMap data, boolean glucoseState, String originNode) {
         if (!glucoseState) return true;
-        completePendingReset();
+        recoverPendingReset();
         boolean hasRecordedSource = Pref.getBooleanDefaultFalse("dual-g6-phone-source")
                 || !PersistentStore.getString(TRANSMITTER).isEmpty();
         if (data == null) return !hasRecordedSource && PersistentStore.getString(EPOCH).isEmpty();
@@ -61,11 +75,11 @@ public final class PhoneGlucoseSource {
     }
 
     public static synchronized boolean accept(DataMap data) {
+        recoverPendingReset();
         return acceptSource(data, null);
     }
 
     private static boolean acceptSource(DataMap data, String originNode) {
-        completePendingReset();
         if (data == null) return true;
         boolean tagged = data.getBoolean("dual_g6_source", false);
         String previousEpoch = PersistentStore.getString(EPOCH);
@@ -99,14 +113,11 @@ public final class PhoneGlucoseSource {
         }
         if (tagged) state.putLong(GENERATION, generation).putString(TRANSMITTER, transmitter);
         else if (rebaseline) state.putLong(GENERATION, 0).putString(TRANSMITTER, "");
+        state.putString(SOURCE_MODE, tagged && data.getBoolean("dual_g6_enabled", false)
+                ? "enabled" : "disabled");
         if (reset) state.putLong("last_send_previous", 0).putBoolean(RESET_PENDING, true);
         if (!state.commit()) throw new IllegalStateException("Cannot save watch glucose source");
-        completePendingReset();
-        Pref.setBoolean("dual-g6-phone-source", tagged && data.getBoolean("dual_g6_enabled", false));
-        if (tagged && data.getBoolean("dual_g6_enabled", false)) {
-            Pref.setBoolean("enable_wearG5", false);
-            Pref.setBoolean("force_wearG5", false);
-        }
+        recoverPendingReset();
         return true;
     }
 

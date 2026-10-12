@@ -41,6 +41,7 @@ public class PhoneGlucoseSourceTest extends RobolectricTestWithConfig {
         PersistentStore.setString("dual-g6-phone-transmitter", "");
         PersistentStore.setString("dual-g6-phone-epoch", "");
         PersistentStore.setString("dual-g6-phone-node", "");
+        PersistentStore.setString("dual-g6-phone-source-mode", "");
         PersistentStore.edit().putStringSet("dual-g6-retired-epochs", Collections.emptySet())
                 .putStringSet("dual-g6-retired-nodes", Collections.emptySet())
                 .putBoolean("dual-g6-source-reset-pending", false).commit();
@@ -333,14 +334,65 @@ public class PhoneGlucoseSourceTest extends RobolectricTestWithConfig {
                 .putStringSet("dual-g6-retired-nodes", Collections.singleton("old-phone"))
                 .putLong("dual-g6-phone-generation", 1)
                 .putString("dual-g6-phone-transmitter", "8HCD34")
+                .putString("dual-g6-phone-source-mode", "enabled")
                 .putBoolean("dual-g6-source-reset-pending", true).commit());
+        Pref.setBoolean("dual-g6-phone-source", false);
+        Pref.setBoolean("enable_wearG5", true);
+        Pref.setBoolean("force_wearG5", true);
         PhoneGlucoseSource.recoverPendingReset();
 
         assertFalse(PersistentStore.getBoolean("dual-g6-source-reset-pending"));
         assertEquals(0, new Select().from(BgReading.class).count());
         assertNull(Sensor.currentSensor());
         assertEquals(1, new Select().from(Treatments.class).count());
+        assertTrue(Pref.getBooleanDefaultFalse("dual-g6-phone-source"));
+        assertFalse(Pref.getBooleanDefaultFalse("enable_wearG5"));
+        assertFalse(Pref.getBooleanDefaultFalse("force_wearG5"));
         assertFalse(PhoneGlucoseSource.accept(old, true, "old-phone"));
+    }
+
+    @Test
+    public void startupRestoresDisabledPhoneModeWithoutAnotherPacket() {
+        Pref.setBoolean("dual-g6-phone-source", true);
+        assertTrue(PersistentStore.edit()
+                .putString("dual-g6-phone-source-mode", "disabled").commit());
+        PhoneGlucoseSource.recoverPendingReset();
+        assertFalse(Pref.getBooleanDefaultFalse("dual-g6-phone-source"));
+    }
+
+    @Test
+    public void failedWatchModeCommitKeepsResetPendingUntilStartupRecovery() throws Exception {
+        String epoch = "00000000-0000-4000-8000-000000000001";
+        assertTrue(PhoneGlucoseSource.accept(sourceWithEpoch(8, "8HAB12", epoch), true, "old-phone"));
+        reading(111);
+        assertTrue(PersistentStore.edit()
+                .putString("dual-g6-phone-epoch", "00000000-0000-4000-8000-000000000002")
+                .putString("dual-g6-phone-node", "new-phone")
+                .putStringSet("dual-g6-retired-epochs", Collections.singleton(epoch))
+                .putStringSet("dual-g6-retired-nodes", Collections.singleton("old-phone"))
+                .putString("dual-g6-phone-source-mode", "enabled")
+                .putBoolean("dual-g6-source-reset-pending", true).commit());
+        Field field = Pref.class.getDeclaredField("prefs");
+        field.setAccessible(true);
+        SharedPreferences stored = (SharedPreferences) field.get(null);
+        field.set(null, failingCommit(stored, 1));
+        try {
+            try {
+                PhoneGlucoseSource.recoverPendingReset();
+                fail("Cleared a source reset without saving its collector mode");
+            } catch (IllegalStateException expected) {
+                assertTrue(expected.getMessage().contains("Cannot save watch glucose collector mode"));
+            }
+            assertTrue(PersistentStore.getBoolean("dual-g6-source-reset-pending"));
+            assertEquals(1, new Select().from(BgReading.class).count());
+        } finally {
+            field.set(null, stored);
+        }
+        PhoneGlucoseSource.recoverPendingReset();
+        assertFalse(PersistentStore.getBoolean("dual-g6-source-reset-pending"));
+        assertEquals(0, new Select().from(BgReading.class).count());
+        assertTrue(Pref.getBooleanDefaultFalse("dual-g6-phone-source"));
+        assertFalse(PhoneGlucoseSource.accept(sourceWithEpoch(8, "8HAB12", epoch), true, "old-phone"));
     }
 
     @Test
