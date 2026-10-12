@@ -1612,7 +1612,7 @@ public class Ob1G5StateMachine {
 
             checkAndActivateSensor();
 
-            final BgReading bgReading = BgReading.bgReadingInsertFromG5(glucose.glucose, rxtimestamp);
+            final BgReading bgReading = BgReading.bgReadingInsertFromOb1(glucose.glucose, rxtimestamp, null);
             if (bgReading != null) {
                 try {
                     bgReading.calculated_value_slope = glucose.getTrend() / Constants.MINUTE_IN_MS; // note this is different to the typical calculated slope, (normally delta)
@@ -1738,8 +1738,11 @@ public class Ob1G5StateMachine {
             lastGlucoseBgReading.save();
         } else {
             if (!Ob1G5CollectionService.usingNativeMode() || Ob1G5CollectionService.fallbackToXdripAlgorithm() || BgReading.latest(3).size() < 3) {
-                final BgReading bgreading = BgReading.create(transmitterData.raw_data, transmitterData.filtered_data, xdrip.getAppContext(), transmitterData.timestamp);
-                UserError.Log.d(TAG, "BgReading created: " + bgreading.uuid + " " + JoH.dateTimeText(bgreading.timestamp));
+                final BgReading bgreading = BgReading.createFromOb1Raw(transmitterData.raw_data,
+                        transmitterData.filtered_data, xdrip.getAppContext(), transmitterData.timestamp);
+                if (bgreading != null) {
+                    UserError.Log.d(TAG, "BgReading created: " + bgreading.uuid + " " + JoH.dateTimeText(bgreading.timestamp));
+                }
             }
         }
 
@@ -1964,7 +1967,7 @@ public class Ob1G5StateMachine {
                 UserError.Log.wtf(TAG, "Backfill timestamp unrealistic: " + JoH.dateTimeText(time) + " (ignored)");
             } else {
                 if (BgReading.getForPreciseTimestamp(time, Constants.MINUTE_IN_MS * 4) == null) {
-                    final BgReading bgr = BgReading.bgReadingInsertFromG5(backsie.getGlucose(), time, "Backfill");
+                    final BgReading bgr = BgReading.bgReadingInsertFromOb1(backsie.getGlucose(), time, "Backfill");
                     lastGlucoseBgReading = bgr;
                     UserError.Log.d(TAG, "Adding backfilled reading: " + JoH.dateTimeText(time) + " " + BgGraphBuilder.unitized_string_static(backsie.getGlucose()));
                     changed = true;

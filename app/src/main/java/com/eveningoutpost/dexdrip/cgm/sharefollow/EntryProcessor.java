@@ -25,6 +25,7 @@ public class EntryProcessor {
     static synchronized void processEntries(final List<ShareGlucoseRecord> entries, final boolean live) {
 
         if (entries == null) return;
+        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.configuredAtStartup()) return;
 
         final Sensor sensor = Sensor.createDefaultIfMissing();
 

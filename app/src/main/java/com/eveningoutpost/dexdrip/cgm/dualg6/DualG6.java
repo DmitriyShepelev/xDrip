@@ -245,6 +245,12 @@ public final class DualG6 {
         return !configuredAtStartup() || transmitterId().equals(normalizeId(id));
     }
 
+    public static boolean nativeIngressAllowed() {
+        return !configuredAtStartup() || collectorAllowed()
+                && nativeCollectionSettings(Pref.getInstance())
+                && acceptsTransmitterId(Ob1G5CollectionService.getTransmitterID());
+    }
+
     public static boolean nativeSettings(SharedPreferences prefs) {
         return nativeCollectionSettings(prefs) && !prefs.getBoolean("enable_wearG5", false);
     }

@@ -340,6 +340,7 @@ public class BgReading extends Model implements ShareUploadableBg {
     }
 
     public static void create(SensorRecord sensorRecord, long addativeOffset, Context context) {
+        if (rejectNonNativeG6Reading()) return;
         Log.i(TAG, "create: gonna make some sensor records: " + sensorRecord.getUnfiltered());
         if (BgReading.is_new(sensorRecord, addativeOffset)) {
             BgReading bgReading = new BgReading();
@@ -366,6 +367,7 @@ public class BgReading extends Model implements ShareUploadableBg {
 
     // Dexcom Bluetooth Share
     public static void create(EGVRecord egvRecord, long addativeOffset, Context context) {
+        if (rejectNonNativeG6Reading()) return;
         BgReading bgReading = BgReading.getForTimestamp(egvRecord.getSystemTime().getTime() + addativeOffset);
         Log.i(TAG, "create: Looking for BG reading to tag this thing to: " + egvRecord.getBGValue());
         if (bgReading != null) {
@@ -488,6 +490,17 @@ public class BgReading extends Model implements ShareUploadableBg {
     }
 
     public static BgReading create(double raw_data, double filtered_data, Context context, Long timestamp, boolean quick, String source_info) {
+        if (rejectNonNativeG6Reading()) return null;
+        return createRaw(raw_data, filtered_data, context, timestamp, quick, source_info);
+    }
+
+    public static BgReading createFromOb1Raw(double raw_data, double filtered_data, Context context, Long timestamp) {
+        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.nativeIngressAllowed()) return null;
+        return createRaw(raw_data, filtered_data, context, timestamp, false, null);
+    }
+
+    private static BgReading createRaw(double raw_data, double filtered_data, Context context, Long timestamp,
+                                       boolean quick, String source_info) {
         if (context == null) context = xdrip.getAppContext();
         BgReading bgReading = new BgReading();
         final Sensor sensor = Sensor.currentSensor();
@@ -1152,14 +1165,30 @@ public class BgReading extends Model implements ShareUploadableBg {
     public static final double SPECIAL_FOLLOWER_PLACEHOLDER = -0.1486;
     public static final double SPECIAL_REMOTE_PLACEHOLDER = -0.1375;
 
+    private static boolean rejectNonNativeG6Reading() {
+        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.configuredAtStartup()) return false;
+        UserError.Log.e(TAG, "Ignoring non-native glucose while two G6 collectors are configured");
+        return true;
+    }
+
     public static BgReading bgReadingInsertFromG5(double calculated_value, long timestamp) {
         return bgReadingInsertFromG5(calculated_value, timestamp, null);
+    }
+
+    public static synchronized BgReading bgReadingInsertFromOb1(double calculated_value, long timestamp,
+                                                                 String sourceInfoAppend) {
+        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.nativeIngressAllowed()) return null;
+        return insertFromG5(calculated_value, timestamp, sourceInfoAppend);
     }
 
                        // TODO can these methods be unified to reduce duplication
                                                                // TODO remember to sync this with wear code base
     public static synchronized BgReading bgReadingInsertFromG5(double calculated_value, final long timestamp, String sourceInfoAppend) {
+        if (rejectNonNativeG6Reading()) return null;
+        return insertFromG5(calculated_value, timestamp, sourceInfoAppend);
+    }
 
+    private static BgReading insertFromG5(double calculated_value, final long timestamp, String sourceInfoAppend) {
         final Sensor sensor = Sensor.currentSensor();
         if (sensor == null) {
             Log.w(TAG, "No sensor, ignoring this bg reading");
@@ -1200,6 +1229,7 @@ public class BgReading extends Model implements ShareUploadableBg {
     }
 
     public static void bgReadingInsertFromWebFollow(double calculated_value, long timestamp) {
+        if (rejectNonNativeG6Reading()) return;
         final BgReading bgr = bgReadingInsertFromG5(calculated_value, timestamp, null);
         if (bgr != null) {
             bgr.source_info = "Web Follow";
@@ -1208,6 +1238,7 @@ public class BgReading extends Model implements ShareUploadableBg {
     }
 
     public static synchronized BgReading bgReadingInsertFromGluPro(double calculated_value, final long timestamp, String sourceInfoAppend) {
+        if (rejectNonNativeG6Reading()) return null;
 
         final Sensor sensor = Sensor.currentSensor();
         if (sensor == null) {
@@ -1263,6 +1294,7 @@ public class BgReading extends Model implements ShareUploadableBg {
 
 
     public static synchronized BgReading bgReadingInsertMedtrum(double calculated_value, long timestamp, String sourceInfoAppend, double raw_data) {
+        if (rejectNonNativeG6Reading()) return null;
 
         final Sensor sensor = Sensor.currentSensor();
         if (sensor == null) {
@@ -1304,6 +1336,7 @@ public class BgReading extends Model implements ShareUploadableBg {
         }
     }
     public static synchronized BgReading bgReadingInsertLibre2(double calculated_value, long timestamp, double raw_data) {
+        if (rejectNonNativeG6Reading()) return null;
 
         final Sensor sensor = Sensor.currentSensor();
         if (sensor == null) {
@@ -1400,10 +1433,7 @@ public class BgReading extends Model implements ShareUploadableBg {
     }
 
     public static BgReading bgReadingInsertFromJson(String json, boolean do_notification, boolean force_sensor) {
-        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.configuredAtStartup()) {
-            UserError.Log.e(TAG, "Ignoring non-native glucose while two G6 collectors are configured");
-            return null;
-        }
+        if (rejectNonNativeG6Reading()) return null;
         if ((json == null) || (json.length() == 0)) {
             Log.e(TAG, "bgreadinginsertfromjson passed a null or zero length json");
             return null;
@@ -1451,10 +1481,7 @@ public class BgReading extends Model implements ShareUploadableBg {
 
     // TODO this method shares some code with above.. merge
     public static void bgReadingInsertFromInt(int value, long timestamp, long margin, boolean do_notification, String source_info) {
-        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.configuredAtStartup()) {
-            UserError.Log.e(TAG, "Ignoring non-native glucose while two G6 collectors are configured");
-            return;
-        }
+        if (rejectNonNativeG6Reading()) return;
         // TODO sanity check data!
 
         if ((value <= 0) || (timestamp <= 0)) {
@@ -1602,6 +1629,7 @@ public class BgReading extends Model implements ShareUploadableBg {
     }
 
     public synchronized static void processFromMultiMessage(byte[] payload) {
+        if (rejectNonNativeG6Reading()) return;
         try {
             final BgReadingMultiMessage bgmm = BgReadingMultiMessage.ADAPTER.decode(payload);
             if ((bgmm != null) && (bgmm.bgreading_message != null)) {

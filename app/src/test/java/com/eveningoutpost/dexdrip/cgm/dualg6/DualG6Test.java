@@ -161,13 +161,13 @@ public class DualG6Test extends RobolectricTestWithConfig {
     public void simultaneousNativeReadingsRemainInTheirOwnDatabaseAcrossRoleChanges() throws Exception {
         long now = JoH.tsl();
         Sensor.create(now - Constants.HOUR_IN_MS);
-        assertNotNull(BgReading.bgReadingInsertFromG5(111, now));
+        assertNotNull(BgReading.bgReadingInsertFromOb1(111, now, null));
         Inevitable.kill("NotifySyncBgr-0");
         String primarySession = Sensor.currentSensor().uuid;
         activate(true);
         assertNull(Sensor.currentSensor());
         Sensor.create(now - Constants.HOUR_IN_MS);
-        assertNotNull(BgReading.bgReadingInsertFromG5(222, now));
+        assertNotNull(BgReading.bgReadingInsertFromOb1(222, now, null));
         Inevitable.kill("NotifySyncBgr-0");
         String secondarySession = Sensor.currentSensor().uuid;
         assertNotEquals(primarySession, secondarySession);
@@ -189,7 +189,7 @@ public class DualG6Test extends RobolectricTestWithConfig {
                 .putBoolean("broadcast_data_use_best_glucose", false).commit();
         long now = JoH.tsl();
         Sensor.create(now - Constants.HOUR_IN_MS);
-        BgReading first = BgReading.bgReadingInsertFromG5(111, now - Constants.MINUTE_IN_MS * 5);
+        BgReading first = BgReading.bgReadingInsertFromOb1(111, now - Constants.MINUTE_IN_MS * 5, null);
         assertNotNull(first);
         Inevitable.kill("NotifySyncBgr-0");
         Bundle primary = SensorData.snapshot();
@@ -202,7 +202,7 @@ public class DualG6Test extends RobolectricTestWithConfig {
         activate(true);
         assertNull(Sensor.currentSensor());
         Sensor.create(now - Constants.HOUR_IN_MS);
-        BgReading second = BgReading.bgReadingInsertFromG5(222, now - Constants.MINUTE_IN_MS * 5);
+        BgReading second = BgReading.bgReadingInsertFromOb1(222, now - Constants.MINUTE_IN_MS * 5, null);
         assertNotNull(second);
         Inevitable.kill("NotifySyncBgr-0");
         Bundle secondary = SensorData.snapshot();
@@ -230,7 +230,7 @@ public class DualG6Test extends RobolectricTestWithConfig {
 
         DualG6.write(base, pair.select(1));
         activate(false);
-        BgReading nextDefault = BgReading.bgReadingInsertFromG5(223, now);
+        BgReading nextDefault = BgReading.bgReadingInsertFromOb1(223, now, null);
         assertNotNull(nextDefault);
         Inevitable.kill("NotifySyncBgr-0");
         BgSendQueue.handleNewBgReading(nextDefault, "create", xdrip.getAppContext(), false, true);
@@ -239,7 +239,7 @@ public class DualG6Test extends RobolectricTestWithConfig {
                 com.eveningoutpost.dexdrip.utilitymodels.Intents.EXTRA_BG_ESTIMATE, -1), 0);
         assertEquals(223, SensorData.snapshot().getDouble("latestGlucose"), 0);
         activate(true);
-        BgReading other = BgReading.bgReadingInsertFromG5(113, now);
+        BgReading other = BgReading.bgReadingInsertFromOb1(113, now, null);
         assertNotNull(other);
         Inevitable.kill("NotifySyncBgr-0");
         BgSendQueue.handleNewBgReading(other, "create", xdrip.getAppContext(), false, true);
@@ -377,6 +377,36 @@ public class DualG6Test extends RobolectricTestWithConfig {
         Pref.setString("dex_collection_method", "DexcomG5");
         assertTrue(DualG6.outputsAllowed());
         assertNull(BgReading.bgReadingInsertFromJson(incoming, true, true));
+        assertEquals(0, new Select().from(BgReading.class).count());
+    }
+
+    @Test
+    public void nonNativeInsertionFactoriesCannotContaminateEitherRetainedG6History() throws Exception {
+        long now = JoH.tsl();
+        Sensor.create(now - Constants.HOUR_IN_MS);
+        assertNull(BgReading.bgReadingInsertFromG5(151, now));
+        assertNull(BgReading.bgReadingInsertFromGluPro(152, now, "GluPro"));
+        assertNull(BgReading.bgReadingInsertMedtrum(153, now, null, 100000));
+        assertNull(BgReading.bgReadingInsertLibre2(154, now, 100));
+        assertNull(BgReading.create(100000, 100000, xdrip.getAppContext(), now));
+        assertEquals(0, new Select().from(BgReading.class).count());
+        assertNotNull(BgReading.bgReadingInsertFromOb1(155, now, null));
+        assertEquals(1, new Select().from(BgReading.class).count());
+
+        activate(true);
+        Sensor.create(now - Constants.HOUR_IN_MS);
+        assertNull(BgReading.bgReadingInsertFromG5(251, now));
+        assertNull(BgReading.bgReadingInsertLibre2(252, now, 100));
+        assertEquals(0, new Select().from(BgReading.class).count());
+        assertNotNull(BgReading.bgReadingInsertFromOb1(253, now, null));
+        assertEquals(1, new Select().from(BgReading.class).count());
+    }
+
+    @Test
+    public void disabledNativeSettingsRejectEvenTrustedOb1Glucose() {
+        Sensor.create(JoH.tsl() - Constants.HOUR_IN_MS);
+        Pref.setString("dex_collection_method", "Medtrum");
+        assertNull(BgReading.bgReadingInsertFromOb1(143, JoH.tsl(), null));
         assertEquals(0, new Select().from(BgReading.class).count());
     }
 

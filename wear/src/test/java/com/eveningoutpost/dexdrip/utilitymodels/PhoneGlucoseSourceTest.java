@@ -15,6 +15,7 @@ import com.activeandroid.query.Select;
 import com.eveningoutpost.dexdrip.RobolectricTestWithConfig;
 import com.eveningoutpost.dexdrip.models.BgReading;
 import com.eveningoutpost.dexdrip.models.Calibration;
+import com.eveningoutpost.dexdrip.models.CalibrationRequest;
 import com.eveningoutpost.dexdrip.models.Sensor;
 import com.eveningoutpost.dexdrip.models.TransmitterData;
 import com.eveningoutpost.dexdrip.models.Treatments;
@@ -49,6 +50,7 @@ public class PhoneGlucoseSourceTest extends RobolectricTestWithConfig {
         BgReading.deleteALL();
         new Delete().from(CalibrationSendQueue.class).execute();
         new Delete().from(Calibration.class).execute();
+        new Delete().from(CalibrationRequest.class).execute();
         new Delete().from(TransmitterData.class).execute();
         new Delete().from(SensorSendQueue.class).execute();
         new Delete().from(Sensor.class).execute();
@@ -108,6 +110,7 @@ public class PhoneGlucoseSourceTest extends RobolectricTestWithConfig {
         calibration.uuid = "calibration";
         calibration.save();
         CalibrationSendQueue.addToQueue(calibration, RuntimeEnvironment.getApplication());
+        CalibrationRequest.createRange(80, 160);
         Treatments treatment = new Treatments();
         treatment.uuid = "meal";
         treatment.carbs = 20;
@@ -116,6 +119,7 @@ public class PhoneGlucoseSourceTest extends RobolectricTestWithConfig {
         assertEquals(0, new Select().from(BgReading.class).count());
         assertEquals(0, new Select().from(Calibration.class).count());
         assertEquals(0, new Select().from(CalibrationSendQueue.class).count());
+        assertEquals(0, new Select().from(CalibrationRequest.class).count());
         assertNull(Sensor.currentSensor());
         assertEquals(1, new Select().from(Treatments.class).count());
         reading(222);

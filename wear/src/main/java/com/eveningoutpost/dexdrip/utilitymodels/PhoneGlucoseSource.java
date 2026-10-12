@@ -9,6 +9,7 @@ import com.activeandroid.query.Delete;
 import com.activeandroid.query.Select;
 import com.eveningoutpost.dexdrip.models.BgReading;
 import com.eveningoutpost.dexdrip.models.Calibration;
+import com.eveningoutpost.dexdrip.models.CalibrationRequest;
 import com.eveningoutpost.dexdrip.models.Sensor;
 import com.eveningoutpost.dexdrip.models.TransmitterData;
 import com.eveningoutpost.dexdrip.services.BgTileService;
@@ -131,6 +132,7 @@ public final class PhoneGlucoseSource {
         }
         new Delete().from(CalibrationSendQueue.class).execute();
         new Delete().from(Calibration.class).execute();
+        new Delete().from(CalibrationRequest.class).execute();
         new Delete().from(TransmitterData.class).execute();
         new Delete().from(SensorSendQueue.class).execute();
         new Delete().from(Sensor.class).execute();
