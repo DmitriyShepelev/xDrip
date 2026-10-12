@@ -52,6 +52,9 @@ public final class SensorData {
             if (!DualG6.nativeSettings(com.eveningoutpost.dexdrip.utilitymodels.Pref.getInstance())) {
                 throw new IllegalStateException("Restore native G6 phone collection settings before sending a command");
             }
+            if (!PersistentStore.commit()) {
+                throw new IllegalStateException("Cannot save G6 sensor command state");
+            }
             Ob1G5StateMachine.restoreQueue();
             long now = JoH.tsl();
             if ("start".equals(operation)) {
@@ -93,9 +96,6 @@ public final class SensorData {
                 PersistentStore.setLong("last-calibration-pipe-timestamp", now);
             } else {
                 throw new IllegalArgumentException("Unknown sensor command");
-            }
-            if (!PersistentStore.commit()) {
-                throw new IllegalStateException("Cannot save G6 sensor command state");
             }
         });
         Bundle result = new Bundle();

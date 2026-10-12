@@ -410,6 +410,21 @@ public class DualG6Test extends RobolectricTestWithConfig {
     }
 
     @Test
+    public void vehicleModeBroadcastSurvivesInvalidGlucoseWithoutLeakingSecondaryData() throws Exception {
+        Pref.getInstance().edit().putBoolean("broadcast_data_through_intents", true)
+                .putString("dex_collection_method", "NSEmulator").commit();
+        int before = Shadows.shadowOf(RuntimeEnvironment.getApplication()).getBroadcastIntents().size();
+        com.eveningoutpost.dexdrip.utilitymodels.VehicleMode.sendBroadcast();
+        assertEquals(before + 1, Shadows.shadowOf(RuntimeEnvironment.getApplication()).getBroadcastIntents().size());
+        assertEquals(com.eveningoutpost.dexdrip.utilitymodels.Intents.ACTION_VEHICLE_MODE,
+                Shadows.shadowOf(RuntimeEnvironment.getApplication()).getBroadcastIntents()
+                        .get(before).getAction());
+        activate(true);
+        com.eveningoutpost.dexdrip.utilitymodels.VehicleMode.sendBroadcast();
+        assertEquals(before + 1, Shadows.shadowOf(RuntimeEnvironment.getApplication()).getBroadcastIntents().size());
+    }
+
+    @Test
     public void changedDefaultBroadcastsOnlyItsOwnSensorWhileOtherStillCollects() throws Exception {
         long time = JoH.tsl();
         reading(111, time);
@@ -902,6 +917,31 @@ public class DualG6Test extends RobolectricTestWithConfig {
     }
 
     @Test
+    public void failedPairMarkerSaveCannotPublishANewConfiguration() {
+        base.getSharedPreferences("dual_g6_phone_epoch", Context.MODE_PRIVATE).edit().clear().commit();
+        Context failing = new ContextWrapper(base) {
+            @Override
+            public SharedPreferences getSharedPreferences(String name, int mode) {
+                if (!"dual_g6_phone_epoch".equals(name)) return super.getSharedPreferences(name, mode);
+                SharedPreferences prefs = org.mockito.Mockito.mock(SharedPreferences.class);
+                SharedPreferences.Editor editor = org.mockito.Mockito.mock(SharedPreferences.Editor.class);
+                org.mockito.Mockito.when(prefs.edit()).thenReturn(editor);
+                org.mockito.Mockito.when(editor.putBoolean("configured_seen", true)).thenReturn(editor);
+                org.mockito.Mockito.when(editor.commit()).thenReturn(false);
+                return prefs;
+            }
+        };
+        try {
+            DualG6.write(failing, pair.select(1));
+            fail("Configuration changed even though its history marker could not be saved");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("Cannot record configured G6 sensor histories"));
+        }
+        assertEquals(pair.generation, DualG6.current().generation);
+        assertTrue(DualG6.collectorAllowed());
+    }
+
+    @Test
     public void unidentifiedProcessCannotBecomeTheOutputProducingDefault() {
         assertFalse(DualG6.secondaryProcessName("com.eveningoutpost.dexdrip",
                 "com.eveningoutpost.dexdrip"));
@@ -986,6 +1026,36 @@ public class DualG6Test extends RobolectricTestWithConfig {
         }
         assertEquals(pair.generation, DualG6.current().generation);
         assertTrue(DualG6.collectorAllowed());
+    }
+
+    @Test
+    public void failedNativeStorePreflightCannotChangeSensorOrQueueACommand() throws Exception {
+        Field store = field(PersistentStore.class, "prefs");
+        SharedPreferences original = (SharedPreferences) store.get(null);
+        SharedPreferences failed = org.mockito.Mockito.mock(SharedPreferences.class);
+        SharedPreferences.Editor editor = org.mockito.Mockito.mock(SharedPreferences.Editor.class);
+        org.mockito.Mockito.when(failed.edit()).thenReturn(editor);
+        org.mockito.Mockito.when(editor.commit()).thenReturn(false);
+        Bundle request = DualG6.request(base, pair, 0);
+        request.putString("code", "5915");
+        request.putInt("glucose", 120);
+        request.putLong("timestamp", JoH.tsl());
+        store.set(null, failed);
+        try {
+            for (String operation : Arrays.asList("start", "stop", "calibrate")) {
+                try {
+                    SensorData.command(operation, request);
+                    fail("Command changed sensor state despite an unavailable native store: " + operation);
+                } catch (IllegalStateException expected) {
+                    assertTrue(expected.getMessage().contains("Cannot save G6 sensor command state"));
+                }
+            }
+        } finally {
+            store.set(null, original);
+        }
+        assertNull(Sensor.currentSensor());
+        assertNull(G6CalibrationParameters.getCurrentSensorCode());
+        assertEquals("", Ob1G5StateMachine.getFirstQueueItemName());
     }
 
     @Test
