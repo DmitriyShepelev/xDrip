@@ -366,11 +366,6 @@ public final class DualG6 {
         if (!com.eveningoutpost.dexdrip.utilitymodels.PersistentStore.commit()) {
             throw new IllegalStateException("Cannot preserve G6 sensor session state");
         }
-        Intent intent = new Intent(context, Home.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        PendingIntent pending = PendingIntent.getActivity(context, 8813, intent,
-                PendingIntent.FLAG_CANCEL_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        alarms.setExact(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 1500, pending);
         // Commit before terminating either JVM: old callbacks fail closed on generation.
         write(context, next);
         if (old.defaultProfile != next.defaultProfile) {
@@ -385,6 +380,11 @@ public final class DualG6 {
         } catch (IllegalArgumentException | IllegalStateException e) {
             android.util.Log.e("DualG6", "Second collector unavailable during restart", e);
         }
+        Intent intent = new Intent(context, Home.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        PendingIntent pending = PendingIntent.getActivity(context, 8813, intent,
+                PendingIntent.FLAG_CANCEL_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        alarms.setExact(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 1500, pending);
         Process.killProcess(Process.myPid());
     }
 
