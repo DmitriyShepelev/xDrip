@@ -252,8 +252,32 @@ public class GcmActivity extends FauxActivity {
         return sendMessage(myIdentity(), action, bpayload);
     }
 
+    private static boolean outputAllowedForAction(String action) {
+        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.isSecondary()) return false;
+        switch (action) {
+            case "bgs":
+            case "bgmm":
+            case "sensorupdate":
+            case "cal":
+            case "cal2":
+            case "clc":
+            case "libreBlock":
+            case "sbu":
+            case "bbu":
+            case "sbr":
+            case "sencalup":
+            case "bfr":
+            case "bfb":
+            case "ssom":
+            case "rsom":
+                return com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed();
+            default:
+                return true;
+        }
+    }
+
     private static String sendMessage(final String identity, final String action, final String payload) {
-        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed()) return null;
+        if (!outputAllowedForAction(action)) return null;
         checkCease();
         if (cease_all_activity) return null;
         if (identity == null) return null;
@@ -267,7 +291,7 @@ public class GcmActivity extends FauxActivity {
     }
 
     private static String sendMessage(final String identity, final String action, final byte[] bpayload) {
-        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed()) return null;
+        if (!outputAllowedForAction(action)) return null;
         checkCease();
         if (cease_all_activity) return null;
         if (identity == null) return null;
@@ -716,7 +740,7 @@ public class GcmActivity extends FauxActivity {
     }
 
     private static synchronized String sendMessageNow(String identity, String action, String payload, byte[] bpayload) {
-        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed()) return null;
+        if (!outputAllowedForAction(action)) return null;
 
         Log.i(TAG, "Sendmessage called: " + identity + " " + action + " " + payload);
         String msg;

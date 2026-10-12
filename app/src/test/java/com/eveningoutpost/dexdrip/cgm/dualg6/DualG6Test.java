@@ -9,6 +9,7 @@ import android.os.Bundle;
 import com.activeandroid.ActiveAndroid;
 import com.activeandroid.Configuration;
 import com.activeandroid.query.Select;
+import com.eveningoutpost.dexdrip.GcmActivity;
 import com.eveningoutpost.dexdrip.NewDataObserver;
 import com.eveningoutpost.dexdrip.RobolectricTestWithConfig;
 import com.eveningoutpost.dexdrip.g5model.G6CalibrationParameters;
@@ -16,8 +17,10 @@ import com.eveningoutpost.dexdrip.g5model.DexSyncKeeper;
 import com.eveningoutpost.dexdrip.g5model.DexTimeKeeper;
 import com.eveningoutpost.dexdrip.g5model.Ob1G5StateMachine;
 import com.eveningoutpost.dexdrip.models.BgReading;
+import com.eveningoutpost.dexdrip.models.BloodTest;
 import com.eveningoutpost.dexdrip.models.JoH;
 import com.eveningoutpost.dexdrip.models.Sensor;
+import com.eveningoutpost.dexdrip.models.Treatments;
 import com.eveningoutpost.dexdrip.services.Ob1G5CollectionService;
 import com.eveningoutpost.dexdrip.services.SyncService;
 import com.eveningoutpost.dexdrip.utilitymodels.BgSendQueue;
@@ -34,6 +37,7 @@ import com.eveningoutpost.dexdrip.xdrip;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.json.JSONObject;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 
@@ -41,11 +45,15 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.lang.reflect.Field;
 import java.nio.channels.OverlappingFileLockException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 
 import static org.junit.Assert.*;
 
@@ -137,6 +145,13 @@ public class DualG6Test extends RobolectricTestWithConfig {
         return reading;
     }
 
+    private List<Intent> aapsBroadcasts() {
+        return Shadows.shadowOf(RuntimeEnvironment.getApplication()).getBroadcastIntents().stream()
+                .filter(intent -> com.eveningoutpost.dexdrip.utilitymodels.Intents.ACTION_NEW_BG_ESTIMATE
+                        .equals(intent.getAction()))
+                .collect(Collectors.toList());
+    }
+
     @Test
     public void simultaneousNativeReadingsRemainInTheirOwnDatabaseAcrossRoleChanges() throws Exception {
         long now = JoH.tsl();
@@ -161,6 +176,70 @@ public class DualG6Test extends RobolectricTestWithConfig {
         assertEquals(111, BgReading.last().calculated_value, 0);
         assertEquals(primarySession, Sensor.currentSensor().uuid);
         assertEquals("8HAB12", Ob1G5CollectionService.getTransmitterID());
+    }
+
+    @Test
+    public void simulatedTwoCollectorsRenderBothHistoriesAndOnlyDefaultFeedsAaps() throws Exception {
+        Pref.getInstance().edit().putBoolean("broadcast_data_through_intents", true)
+                .putBoolean("broadcast_data_use_best_glucose", false).commit();
+        long now = JoH.tsl();
+        Sensor.create(now - Constants.HOUR_IN_MS);
+        BgReading first = BgReading.bgReadingInsertFromG5(111, now - Constants.MINUTE_IN_MS * 5);
+        assertNotNull(first);
+        Inevitable.kill("NotifySyncBgr-0");
+        Bundle primary = SensorData.snapshot();
+        int before = aapsBroadcasts().size();
+        BgSendQueue.handleNewBgReading(first, "create", xdrip.getAppContext(), false, true);
+        assertEquals(before + 1, aapsBroadcasts().size());
+        assertEquals(111, aapsBroadcasts().get(before).getDoubleExtra(
+                com.eveningoutpost.dexdrip.utilitymodels.Intents.EXTRA_BG_ESTIMATE, -1), 0);
+
+        activate(true);
+        assertNull(Sensor.currentSensor());
+        Sensor.create(now - Constants.HOUR_IN_MS);
+        BgReading second = BgReading.bgReadingInsertFromG5(222, now - Constants.MINUTE_IN_MS * 5);
+        assertNotNull(second);
+        Inevitable.kill("NotifySyncBgr-0");
+        Bundle secondary = SensorData.snapshot();
+        BgSendQueue.handleNewBgReading(second, "create", xdrip.getAppContext(), false, true);
+        assertEquals(before + 1, aapsBroadcasts().size());
+
+        activate(false);
+        SensorsActivity dashboard = org.robolectric.Robolectric
+                .buildActivity(SensorsActivity.class).create().get();
+        java.lang.reflect.Method render = SensorsActivity.class.getDeclaredMethod(
+                "render", int.class, Bundle.class, String.class);
+        render.setAccessible(true);
+        render.invoke(dashboard, 0, primary, null);
+        render.invoke(dashboard, 1, secondary, null);
+        android.widget.TextView[] labels = (android.widget.TextView[]) field(
+                SensorsActivity.class, "readings").get(dashboard);
+        lecho.lib.hellocharts.view.LineChartView[] charts =
+                (lecho.lib.hellocharts.view.LineChartView[]) field(SensorsActivity.class, "charts").get(dashboard);
+        assertTrue(labels[0].getText().toString().contains("111"));
+        assertTrue(labels[1].getText().toString().contains("222"));
+        assertEquals(111, charts[0].getLineChartData().getLines().get(0).getValues().get(0).getY(), 0);
+        assertEquals(222, charts[1].getLineChartData().getLines().get(0).getValues().get(0).getY(), 0);
+        assertEquals(0, DualG6.current().defaultProfile);
+        dashboard.finish();
+
+        DualG6.write(base, pair.select(1));
+        activate(false);
+        BgReading nextDefault = BgReading.bgReadingInsertFromG5(223, now);
+        assertNotNull(nextDefault);
+        Inevitable.kill("NotifySyncBgr-0");
+        BgSendQueue.handleNewBgReading(nextDefault, "create", xdrip.getAppContext(), false, true);
+        assertEquals(before + 2, aapsBroadcasts().size());
+        assertEquals(223, aapsBroadcasts().get(before + 1).getDoubleExtra(
+                com.eveningoutpost.dexdrip.utilitymodels.Intents.EXTRA_BG_ESTIMATE, -1), 0);
+        assertEquals(223, SensorData.snapshot().getDouble("latestGlucose"), 0);
+        activate(true);
+        BgReading other = BgReading.bgReadingInsertFromG5(113, now);
+        assertNotNull(other);
+        Inevitable.kill("NotifySyncBgr-0");
+        BgSendQueue.handleNewBgReading(other, "create", xdrip.getAppContext(), false, true);
+        assertEquals(before + 2, aapsBroadcasts().size());
+        assertEquals(113, SensorData.snapshot().getDouble("latestGlucose"), 0);
     }
 
     @Test
@@ -464,6 +543,51 @@ public class DualG6Test extends RobolectricTestWithConfig {
         assertTrue((Boolean) allowed.invoke(null, "/xdrip_plus_watch_alerttype_data", pair.generation));
         activate(true);
         assertFalse((Boolean) allowed.invoke(null, "/xdrip_plus_watch_treatments_data", pair.generation));
+    }
+
+    @Test
+    public void defaultSwitchKeepsIndependentSyncActionsButBlocksOldSensorMessages() throws Exception {
+        java.lang.reflect.Method allowed = GcmActivity.class.getDeclaredMethod(
+                "outputAllowedForAction", String.class);
+        allowed.setAccessible(true);
+        assertTrue((Boolean) allowed.invoke(null, "bgs"));
+        DualG6.write(base, pair.select(1));
+        for (String action : Arrays.asList("bgs", "bgmm", "sensorupdate", "cal2", "sbu", "bfr")) {
+            assertFalse("Stale sensor action escaped: " + action, (Boolean) allowed.invoke(null, action));
+        }
+        for (String action : Arrays.asList("nt", "dt", "btmm", "psu", "amu", "esup")) {
+            assertTrue("Independent sync action was dropped: " + action, (Boolean) allowed.invoke(null, action));
+        }
+        activate(true);
+        assertFalse((Boolean) allowed.invoke(null, "nt"));
+    }
+
+    @Test
+    public void defaultSwitchKeepsIndependentUploadQueuesButRejectsOldGlucose() throws Exception {
+        Pref.getInstance().edit().putBoolean("cloud_storage_api_enable", true)
+                .putBoolean("wear_sync", true).commit();
+        BgReading oldGlucose = reading(115, JoH.tsl());
+        Treatments treatment = new Treatments();
+        treatment.uuid = java.util.UUID.randomUUID().toString();
+        treatment.save();
+        BloodTest bloodTest = new BloodTest();
+        bloodTest.uuid = java.util.UUID.randomUUID().toString();
+        bloodTest.timestamp = JoH.tsl();
+        bloodTest.mgdl = 120;
+        bloodTest.save();
+        DualG6.write(base, pair.select(1));
+        assertNull(UploaderQueue.newEntry("create", oldGlucose));
+        assertNull(UploaderQueue.newEntryForWatch("create", oldGlucose));
+        assertNotNull(UploaderQueue.newEntry("insert", treatment));
+        assertNotNull(UploaderQueue.newEntryForWatch("insert", bloodTest));
+        assertEquals(2, new Select().from(UploaderQueue.class).count());
+        activate(true);
+        Treatments other = new Treatments();
+        other.uuid = java.util.UUID.randomUUID().toString();
+        other.save();
+        int existing = new Select().from(UploaderQueue.class).count();
+        assertNull(UploaderQueue.newEntry("insert", other));
+        assertEquals(existing, new Select().from(UploaderQueue.class).count());
     }
 
     @Test
@@ -784,6 +908,44 @@ public class DualG6Test extends RobolectricTestWithConfig {
         }
         assertEquals(pair.generation, DualG6.current().generation);
         assertTrue(DualG6.collectorAllowed());
+    }
+
+    @Test
+    public void newGenerationIsCommittedBeforeTheOldAlertCanFinishStarting() throws Exception {
+        Object player = com.eveningoutpost.dexdrip.utilitymodels.AlertPlayer.getPlayer();
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        Thread switcher = new Thread(() -> {
+            try {
+                DualG6.restart(base, pair.select(1));
+            } catch (Throwable error) {
+                failure.set(error);
+            }
+        });
+        boolean committed = false;
+        synchronized (player) {
+            switcher.start();
+            File file = new File(base.getFilesDir(), "dual-g6.json");
+            for (int i = 0; i < 150; i++) {
+                if (file.exists()) {
+                    try {
+                        String json = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+                        if (new JSONObject(json).getInt("default") == 1) {
+                            committed = true;
+                            break;
+                        }
+                    } catch (java.io.IOException | org.json.JSONException ignored) {
+                        // AtomicFile may be replacing the base file during this read.
+                    }
+                }
+                Thread.sleep(20);
+            }
+            assertTrue("Default switch waited for the old alert before committing", committed);
+            assertTrue("Switch should still be waiting to stop the alert", switcher.isAlive());
+        }
+        switcher.join(5000);
+        assertFalse(switcher.isAlive());
+        assertNull(failure.get());
+        assertEquals(1, DualG6.current().defaultProfile);
     }
 
     @Test

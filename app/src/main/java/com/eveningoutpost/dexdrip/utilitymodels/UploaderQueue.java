@@ -148,8 +148,14 @@ public class UploaderQueue extends Model {
 
     //////////////////////////////////////////
 
+    private static boolean sourceAllows(Model obj) {
+        return !com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.isSecondary()
+                && (obj instanceof Treatments || obj instanceof BloodTest
+                || com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed());
+    }
+
     public static UploaderQueue newEntry(String action, Model obj) {
-        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed()) return null;
+        if (!sourceAllows(obj)) return null;
         UserError.Log.d(TAG, "new entry called");
         final UploaderQueue result = new UploaderQueue();
         result.bitfield_wanted = DEFAULT_UPLOAD_CIRCUITS
@@ -207,7 +213,7 @@ public class UploaderQueue extends Model {
     
     // TODO remove duplicated functionality, replace with generic multi-purpose method
     public static UploaderQueue newEntryForWatch(String action, Model obj) {
-        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed()) return null;
+        if (!sourceAllows(obj)) return null;
         UserError.Log.d(TAG, "new entry called for watch");
         final UploaderQueue result = new UploaderQueue();
         result.bitfield_wanted = DEFAULT_UPLOAD_CIRCUITS

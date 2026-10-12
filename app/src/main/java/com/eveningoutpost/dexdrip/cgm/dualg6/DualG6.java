@@ -353,9 +353,6 @@ public final class DualG6 {
             throw new IllegalStateException("Cannot preserve glucose alerts");
         }
         com.eveningoutpost.dexdrip.utilitymodels.PersistentStore.commit();
-        if (old.defaultProfile != next.defaultProfile) {
-            com.eveningoutpost.dexdrip.utilitymodels.AlertPlayer.getPlayer().stopAlert(context, true, false);
-        }
         Intent intent = new Intent(context, Home.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         PendingIntent pending = PendingIntent.getActivity(context, 8813, intent,
                 PendingIntent.FLAG_CANCEL_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -363,6 +360,9 @@ public final class DualG6 {
         alarms.setExact(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 1500, pending);
         // Commit before terminating either JVM: old callbacks fail closed on generation.
         write(context, next);
+        if (old.defaultProfile != next.defaultProfile) {
+            com.eveningoutpost.dexdrip.utilitymodels.AlertPlayer.getPlayer().stopAlert(context, true, false);
+        }
         try {
             Bundle pid = context.getContentResolver().call(secondaryUri(context), "pid", null, null);
             if (pid != null) {
