@@ -14,6 +14,7 @@ import android.os.Process;
 import android.util.AtomicFile;
 
 import com.eveningoutpost.dexdrip.Home;
+import com.eveningoutpost.dexdrip.cgm.dex.TxIdHelper;
 import com.eveningoutpost.dexdrip.models.JoH;
 import com.eveningoutpost.dexdrip.services.Ob1G5CollectionService;
 import com.eveningoutpost.dexdrip.utilitymodels.Pref;
@@ -91,7 +92,7 @@ public final class DualG6 {
     }
 
     public static boolean validId(String id) {
-        return id != null && id.matches("[0-9A-HJ-NP-Z]{6}");
+        return TxIdHelper.isValidSerialNumber(id);
     }
 
     public static void initialize(Context context, boolean isSecondary) {
