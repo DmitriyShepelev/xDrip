@@ -66,7 +66,8 @@ public class CareLinkDataProcessor {
         }
 
         //SENSOR GLUCOSE (if available)
-        if (recentData.sgs != null) {
+        if (recentData.sgs != null
+                && !com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.configuredAtStartup()) {
 
             final BgReading lastBg = BgReading.lastNoSenssor();
             final long lastBgTimestamp = lastBg != null ? lastBg.timestamp : 0;

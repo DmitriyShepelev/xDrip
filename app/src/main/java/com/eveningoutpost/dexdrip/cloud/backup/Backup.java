@@ -239,6 +239,10 @@ public class Backup {
     }
 
     public static boolean restoreBackFromInputStream(final InputStream inputStream, final BackupMetaData metaData) throws IOException {
+        if (!metaData.getMetaDataOnly && com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.current().enabled) {
+            metaData.exception = new IllegalStateException(xdrip.gs(R.string.dual_g6_restore_warning));
+            return false;
+        }
         metaData.populateFromInputStream(inputStream);
         if (metaData.getMetaDataOnly) {
             UserError.Log.d(TAG, "Got metadata which is all that was requested");
@@ -335,7 +339,7 @@ public class Backup {
     }
 
     private static String getDatabasePath() {
-        val databaseName = new Configuration.Builder(xdrip.getAppContext()).create().getDatabaseName();
+        val databaseName = com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.databaseName();
         return xdrip.getAppContext().getDatabasePath(databaseName).getPath();
     }
 
@@ -353,6 +357,7 @@ public class Backup {
                 moveIt(sourcePath, getPreferencesPath());
                 break;
             case "DexDrip.db":
+            case "DualG6.db":
                 val dbpath = getDatabasePath();
                 moveIt(sourcePath, dbpath);
                 for (val suffix : dbSuffix) {
@@ -526,6 +531,4 @@ public class Backup {
     }
 
 }
-
-
 

@@ -35,6 +35,7 @@ import com.eveningoutpost.dexdrip.models.JoH;
 import com.eveningoutpost.dexdrip.models.UserError.Log;
 import com.eveningoutpost.dexdrip.services.HeartRateService;
 import com.eveningoutpost.dexdrip.utilitymodels.BgSendQueue;
+import com.eveningoutpost.dexdrip.utilitymodels.PhoneGlucoseSource;
 import com.eveningoutpost.dexdrip.utilitymodels.Pref;
 import com.eveningoutpost.dexdrip.utils.DexCollectionType;
 import com.google.android.gms.wearable.DataMap;
@@ -50,6 +51,7 @@ import java.util.Date;
 import java.util.Locale;
 
 import lecho.lib.hellocharts.view.LineChartView;
+import lecho.lib.hellocharts.model.LineChartData;
 
 /**
  * Created by Emma Black on 12/29/14.
@@ -367,6 +369,28 @@ public  abstract class BaseWatchFace extends WatchFace implements SharedPreferen
     public class MessageReceiver extends BroadcastReceiver {
         @Override
         public void onReceive(Context context, Intent intent) {
+            if (intent.getBooleanExtra(PhoneGlucoseSource.EXTRA_SOURCE_RESET, false)) {
+                bgDataList.clear();
+                calDataList.clear();
+                bgGraphBuilder = null;
+                datetime = 0;
+                sgvLevel = 0;
+                sgvString = "--";
+                rawString = "--";
+                batteryString = "--";
+                avgDelta = "";
+                delta = "";
+                if (layoutSet) {
+                    mSgv.setText("--");
+                    mDirection.setText("");
+                    mDelta.setText("");
+                    mTimestamp.setText("--");
+                    mRaw.setText("");
+                    if (chart != null) chart.setLineChartData(new LineChartData());
+                    invalidate();
+                }
+                return;
+            }
             DataMap dataMap;
             Bundle bundle = intent.getExtras();
             String extra_status_line = bundle.getString("extra_status_line");

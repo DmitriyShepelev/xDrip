@@ -173,10 +173,24 @@
             android:authorities="${applicationId}.SentryPerformanceProvider"
             tools:node="remove" />
         <provider
-            android:name="com.activeandroid.content.ContentProvider"
+            android:name=".cgm.dualg6.ProfileProvider"
             android:authorities="${applicationId}"
             android:enabled="true"
             android:exported="false" />
+        <provider
+            android:name=".cgm.dualg6.SecondaryProvider"
+            android:authorities="${applicationId}.dualg6"
+            android:process=":dual_g6"
+            android:exported="false" />
+        <activity
+            android:name=".cgm.dualg6.SensorsActivity"
+            android:exported="false"
+            android:label="@string/dual_g6_title" />
+        <service
+            android:name=".cgm.dualg6.SecondaryG6Service"
+            android:process=":dual_g6"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice|location" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.provider"

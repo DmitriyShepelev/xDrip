@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dual_g6_title">Sensors (two native G6)</string>
+    <string name="dual_g6_explanation">Only the default sensor drives glucose alarms, speech, uploads, AndroidAPS broadcasts, calibration screens and watches. The other sensor collects private history only. Graphs never select the default. There is no automatic fallback.</string>
+    <string name="dual_g6_enable">Collect two native G6 transmitters</string>
+    <string name="dual_g6_disabled">Off by default. Requires two different G6 transmitters, native transmitter algorithm mode, and phone collection. Existing single-sensor operation is unchanged until enabled.</string>
+    <string name="dual_g6_settings_invalid">Default sensor collection is stopped: restore G6 native transmitter algorithm, turn off fallback and watch collection, then reopen this screen. No other sensor will be used as the default automatically.</string>
+    <string name="dual_g6_locked_transmitter">This transmitter ID is bound to a saved sensor history and cannot be changed while the G6 pair is retained.</string>
+    <string name="dual_g6_disabled_pair_warning">Saved G6 histories still require native G6 collection. Restore native settings before expecting readings or alerts from the retained default.</string>
+    <string name="dual_g6_default_option">Default: %1$s</string>
+    <string name="dual_g6_sensor_title">G6 %1$s — %2$s</string>
+    <string name="dual_g6_default">default source</string>
+    <string name="dual_g6_history_only">history only</string>
+    <string name="dual_g6_loading">Loading this sensor…</string>
+    <string name="dual_g6_start">Start this sensor session</string>
+    <string name="dual_g6_stop">Stop this sensor session</string>
+    <string name="dual_g6_stop_sensor">Stop G6 %1$s?</string>
+    <string name="dual_g6_stop_warning">This queues a native stop for this transmitter only. A stopped G6 sensor cannot necessarily be restarted. The other sensor and the selected default do not change.</string>
+    <string name="dual_g6_calibrate">Calibrate this transmitter</string>
+    <string name="dual_g6_second_id">Other G6 transmitter ID</string>
+    <string name="dual_g6_pairing_warning">Enter the six-character ID of the other transmitter. Both connect directly from this APK. Stop collection in any other app connected to either transmitter yourself. Pairing and Bluetooth/location permissions may be required. Each configured transmitter keeps its own history permanently.</string>
+    <string name="dual_g6_confirm_default">Confirm sensor configuration</string>
+    <string name="dual_g6_restart_warning">xDrip will briefly restart both collectors. All glucose outputs will use only the selected default sensor, including alarms, speech, AndroidAPS, uploads and watches. If it has no current reading, there is no fallback to the other sensor. Matching Wear builds replace glucose history on source changes; older watches need a manual history reset. Remote upload systems retain previously delivered history.</string>
+    <string name="dual_g6_code">G6 %1$s sensor code</string>
+    <string name="dual_g6_code_help">Enter the four-digit code printed on this sensor, or 0000 for no code. This starts only this transmitter. A command is queued until its next connection; normal G6 warmup still applies.</string>
+    <string name="dual_g6_fingerstick">Calibrate G6 %1$s</string>
+    <string name="dual_g6_calibration_help">Enter a current fingerstick in your configured glucose units (40–400 mg/dL or 2.2–22.2 mmol/L). Only this transmitter receives the calibration.</string>
+    <string name="dual_g6_queued">Command queued for the selected transmitter’s next connection. Check its sensor status for acceptance or rejection.</string>
+    <string name="dual_g6_unavailable">This sensor is unavailable. No reading from the other sensor is substituted.</string>
+    <string name="dual_g6_no_reading">No reading from this sensor</string>
+    <string name="dual_g6_stale">STALE / no current reading — no fallback</string>
+    <string name="dual_g6_hours">Hours before now (24-hour history)</string>
+    <string name="dual_g6_error">Sensor operation failed</string>
+    <string name="dual_g6_secondary_notification">G6 %1$s — history only</string>
+    <string name="dual_g6_collecting">Native Bluetooth collection; glucose outputs disabled</string>
+    <string name="dual_g6_restore_warning">Disable two-G6 collection before restoring a database. Legacy backups contain only the selected profile, not both histories or the pair configuration.</string>
+</resources>

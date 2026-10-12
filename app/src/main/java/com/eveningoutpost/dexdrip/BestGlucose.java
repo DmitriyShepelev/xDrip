@@ -145,6 +145,7 @@ public class BestGlucose {
 
 
     public static DisplayGlucose getDisplayGlucose() {
+        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed()) return null;
 
         if (prefs == null)
             prefs = PreferenceManager.getDefaultSharedPreferences(xdrip.getAppContext());

@@ -53,7 +53,7 @@ public class DatabaseUtil {
 
     public static long getDataBaseSizeInBytes() {
         try {
-            final String databaseName = new Configuration.Builder(xdrip.getAppContext()).create().getDatabaseName();
+            final String databaseName = com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.databaseName();
             final File currentDB = xdrip.getAppContext().getDatabasePath(databaseName);
             return currentDB.length();
         } catch (Exception e) {
@@ -78,7 +78,7 @@ public class DatabaseUtil {
 
         try {
 
-            final String databaseName = new Configuration.Builder(context).create().getDatabaseName();
+            final String databaseName = com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.databaseName();
 
             final String dir = getExternalDir();
             makeSureDirectoryExists(dir);
@@ -151,7 +151,7 @@ public class DatabaseUtil {
 
         try {
 
-            final String databaseName = new Configuration.Builder(context).create().getDatabaseName();
+            final String databaseName = com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.databaseName();
 
             final String dir = getExternalDir();
             makeSureDirectoryExists(dir);
@@ -331,6 +331,9 @@ public class DatabaseUtil {
 
 
     public static String loadSql(Context context, String path) {
+        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.current().enabled) {
+            return context.getString(com.eveningoutpost.dexdrip.R.string.dual_g6_restore_warning);
+        }
 
         FileInputStream srcStream = null;
         FileChannel src = null;
@@ -340,7 +343,7 @@ public class DatabaseUtil {
         String returnString = "";
 
         try {
-            String databaseName = new Configuration.Builder(context).create().getDatabaseName();
+            String databaseName = com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.databaseName();
             File currentDB = context.getDatabasePath(databaseName);
             File currentDBold = context.getDatabasePath(databaseName + ".old");
             File currentDBtmp = context.getDatabasePath(databaseName + ".tmp");

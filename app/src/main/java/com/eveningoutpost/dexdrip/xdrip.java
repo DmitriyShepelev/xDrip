@@ -2,10 +2,12 @@ package com.eveningoutpost.dexdrip;
 
 import android.annotation.SuppressLint;
 import android.app.Application;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.os.Build;
 import android.preference.PreferenceManager;
@@ -61,6 +63,61 @@ public class xdrip extends Application {
     public static PlusAsyncExecutor executor;
     public static boolean useBF = false;
     private static Boolean isRunningTestCache;
+    private com.eveningoutpost.dexdrip.cgm.dualg6.CollectorContext collectorContext;
+
+    @Override
+    protected void attachBaseContext(Context base) {
+        com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.initialize(base,
+                com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.isSecondaryProcess(base));
+        super.attachBaseContext(base);
+        collectorContext = new com.eveningoutpost.dexdrip.cgm.dualg6.CollectorContext(base);
+        context = collectorContext;
+        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.isSecondary()) {
+            collectorContext.prepareSecondaryPreferences();
+        } else {
+            com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.prepareMainPreferences(base);
+        }
+    }
+
+    @Override
+    public SharedPreferences getSharedPreferences(String name, int mode) {
+        return collectorContext == null ? super.getSharedPreferences(name, mode)
+                : collectorContext.getSharedPreferences(name, mode);
+    }
+
+    @Override
+    public ComponentName startService(Intent intent) {
+        return collectorContext == null ? super.startService(intent) : collectorContext.startService(intent);
+    }
+
+    @Override
+    public ComponentName startForegroundService(Intent intent) {
+        return collectorContext == null ? super.startForegroundService(intent)
+                : collectorContext.startForegroundService(intent);
+    }
+
+    @Override
+    public boolean stopService(Intent intent) {
+        return collectorContext == null ? super.stopService(intent) : collectorContext.stopService(intent);
+    }
+
+    @Override
+    public void sendBroadcast(Intent intent) {
+        if (collectorContext == null) super.sendBroadcast(intent);
+        else collectorContext.sendBroadcast(intent);
+    }
+
+    @Override
+    public void sendBroadcast(Intent intent, String receiverPermission) {
+        if (collectorContext == null) super.sendBroadcast(intent, receiverPermission);
+        else collectorContext.sendBroadcast(intent, receiverPermission);
+    }
+
+    @Override
+    public void startActivity(Intent intent) {
+        if (collectorContext == null) super.startActivity(intent);
+        else collectorContext.startActivity(intent);
+    }
 
     public static void setContext(final Context context) {
         if (context == null) return;
@@ -79,9 +136,13 @@ public class xdrip extends Application {
 
     @Override
     public void onCreate() {
-        xdrip.context = getApplicationContext();
         super.onCreate();
         JodaTimeAndroid.init(this);
+        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.isSecondary()) {
+            executor = new PlusAsyncExecutor();
+            com.eveningoutpost.dexdrip.models.BgReading.updateDB();
+            return;
+        }
         try {
             if (PreferenceManager.getDefaultSharedPreferences(xdrip.context).getBoolean("enable_crashlytics", true)) {
                 SentryCrashReporting.start(this);

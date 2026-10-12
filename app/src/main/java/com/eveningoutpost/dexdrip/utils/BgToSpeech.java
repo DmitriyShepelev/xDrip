@@ -43,6 +43,7 @@ public class BgToSpeech implements NamedSliderProcessor {
 
     // speak a bg reading if its timestamp is current, include the delta name if preferences dictate
     public static void speak(final double value, long timestamp, String delta_name) {
+        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed()) return;
 
         // don't read out old values.
         if (JoH.msSince(timestamp) > 4 * Constants.MINUTE_IN_MS) {

@@ -683,7 +683,8 @@ public class Ob1G5StateMachine {
     public static boolean doGetData(Ob1G5CollectionService parent, RxBleConnection connection) {
         if (connection == null) return false;
         // TODO switch modes depending on conditions as to whether we are using internal
-        final boolean use_g5_internal_alg = Pref.getBooleanDefaultFalse("ob1_g5_use_transmitter_alg");
+        final boolean use_g5_internal_alg = com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.configuredAtStartup()
+                || Pref.getBooleanDefaultFalse("ob1_g5_use_transmitter_alg");
         UserError.Log.d(TAG, use_g5_internal_alg ? ("Requesting Glucose Data " + (usingG6() ? (shortTxId() ? "G7" : "G6") : "G5")) : "Requesting Sensor Data");
 
         if (!use_g5_internal_alg) {
@@ -1157,6 +1158,8 @@ public class Ob1G5StateMachine {
     }
 
     private static void streamCheck(Ob1Work item) {
+        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed()) return;
+        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.enabledAtStartup()) return;
         if (item.streamable()) {
             Inevitable.task("check wear stream", 5000, WatchUpdaterService::checkOb1Queue);
         }
@@ -1251,7 +1254,10 @@ public class Ob1G5StateMachine {
             if (json == null || json.length() == 0) return;
             final Type queueType = new TypeToken<ArrayList<Ob1Work>>() {
             }.getType();
-            final List<Ob1Work> queue = JoH.defaultGsonInstance().fromJson(json, queueType);
+            final List<Ob1Work> queue = new com.google.gson.GsonBuilder()
+                    .excludeFieldsWithoutExposeAnnotation()
+                    .registerTypeAdapter(BaseMessage.class, new NativeCommandDeserializer())
+                    .create().fromJson(json, queueType);
             synchronized (commandQueue) {
                 commandQueue.clear();
                 commandQueue.addAll(queue);
@@ -1259,6 +1265,10 @@ public class Ob1G5StateMachine {
             UserError.Log.d(TAG, "Replaced queue with stream: " + json);
         } catch (Exception e) {
             UserError.Log.d(TAG, "Got error processing queue injection: " + e);
+            if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.enabledAtStartup()) {
+                JoH.showNotification("Native command recovery failed", "Open Sensors and check the pending command",
+                        null, Constants.G5_START_REJECT, false, false, false);
+            }
         }
     }
 
@@ -1324,7 +1334,8 @@ public class Ob1G5StateMachine {
     }
 
     private static boolean acceptCommands() {
-        return DexCollectionType.hasDexcomRaw() && Pref.getBooleanDefaultFalse("ob1_g5_use_transmitter_alg");
+        return com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.collectorAllowed()
+                && DexCollectionType.hasDexcomRaw() && Pref.getBooleanDefaultFalse("ob1_g5_use_transmitter_alg");
     }
 
     // actual limit is something like 20-30 mins but due to propagation delays its too risky to adjust
@@ -1489,6 +1500,7 @@ public class Ob1G5StateMachine {
     }
 
     private static boolean queued(Ob1G5CollectionService parent, RxBleConnection connection) {
+        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.collectorAllowed()) return false;
         if (!commandQueue.isEmpty()) {
             processQueueCommand(parent, connection);
             return true;
@@ -1600,7 +1612,7 @@ public class Ob1G5StateMachine {
 
             checkAndActivateSensor();
 
-            final BgReading bgReading = BgReading.bgReadingInsertFromG5(glucose.glucose, rxtimestamp);
+            final BgReading bgReading = BgReading.bgReadingInsertFromOb1(glucose.glucose, rxtimestamp, null);
             if (bgReading != null) {
                 try {
                     bgReading.calculated_value_slope = glucose.getTrend() / Constants.MINUTE_IN_MS; // note this is different to the typical calculated slope, (normally delta)
@@ -1726,8 +1738,11 @@ public class Ob1G5StateMachine {
             lastGlucoseBgReading.save();
         } else {
             if (!Ob1G5CollectionService.usingNativeMode() || Ob1G5CollectionService.fallbackToXdripAlgorithm() || BgReading.latest(3).size() < 3) {
-                final BgReading bgreading = BgReading.create(transmitterData.raw_data, transmitterData.filtered_data, xdrip.getAppContext(), transmitterData.timestamp);
-                UserError.Log.d(TAG, "BgReading created: " + bgreading.uuid + " " + JoH.dateTimeText(bgreading.timestamp));
+                final BgReading bgreading = BgReading.createFromOb1Raw(transmitterData.raw_data,
+                        transmitterData.filtered_data, xdrip.getAppContext(), transmitterData.timestamp);
+                if (bgreading != null) {
+                    UserError.Log.d(TAG, "BgReading created: " + bgreading.uuid + " " + JoH.dateTimeText(bgreading.timestamp));
+                }
             }
         }
 
@@ -1952,7 +1967,7 @@ public class Ob1G5StateMachine {
                 UserError.Log.wtf(TAG, "Backfill timestamp unrealistic: " + JoH.dateTimeText(time) + " (ignored)");
             } else {
                 if (BgReading.getForPreciseTimestamp(time, Constants.MINUTE_IN_MS * 4) == null) {
-                    final BgReading bgr = BgReading.bgReadingInsertFromG5(backsie.getGlucose(), time, "Backfill");
+                    final BgReading bgr = BgReading.bgReadingInsertFromOb1(backsie.getGlucose(), time, "Backfill");
                     lastGlucoseBgReading = bgr;
                     UserError.Log.d(TAG, "Adding backfilled reading: " + JoH.dateTimeText(time) + " " + BgGraphBuilder.unitized_string_static(backsie.getGlucose()));
                     changed = true;

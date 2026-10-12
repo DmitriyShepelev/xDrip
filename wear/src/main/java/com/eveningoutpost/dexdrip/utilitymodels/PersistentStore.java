@@ -8,6 +8,9 @@ import com.eveningoutpost.dexdrip.models.JoH;
 import com.eveningoutpost.dexdrip.xdrip;
 import com.google.common.primitives.Bytes;
 
+import java.util.Collections;
+import java.util.Set;
+
 /**
  * Created by jamorham on 23/09/2016.
  * <p>
@@ -64,6 +67,14 @@ public class PersistentStore {
 
     public static void setString(final String name, String value) {
         prefs.edit().putString(name, value).apply();
+    }
+
+    public static SharedPreferences.Editor edit() {
+        return prefs.edit();
+    }
+
+    public static Set<String> getStringSet(String name) {
+        return prefs.getStringSet(name, Collections.emptySet());
     }
 
     // if string is different to what we have stored then update and return true

@@ -37,6 +37,7 @@ import android.widget.TextView;
 
 import com.eveningoutpost.dexdrip.models.JoH;
 import com.eveningoutpost.dexdrip.utilitymodels.BgSendQueue;
+import com.eveningoutpost.dexdrip.utilitymodels.PhoneGlucoseSource;
 import com.google.android.gms.wearable.DataMap;
 import com.ustwo.clockwise.wearable.WatchFace;
 import com.ustwo.clockwise.common.WatchFaceTime;
@@ -50,6 +51,7 @@ import java.util.Date;
 import java.util.Locale;
 
 import lecho.lib.hellocharts.view.LineChartView;
+import lecho.lib.hellocharts.model.LineChartData;
 
 /**
  * Created by Emma Black on 12/29/14.
@@ -382,6 +384,24 @@ public class BIGChart extends WatchFace implements SharedPreferences.OnSharedPre
     public class MessageReceiver extends BroadcastReceiver {
         @Override
         public void onReceive(Context context, Intent intent) {
+            if (intent.getBooleanExtra(PhoneGlucoseSource.EXTRA_SOURCE_RESET, false)) {
+                bgDataList.clear();
+                calDataList.clear();
+                bgGraphBuilder = null;
+                datetime = 0;
+                sgvLevel = 0;
+                sgvString = "--";
+                rawString = "--";
+                batteryString = "--";
+                if (layoutSet) {
+                    mSgv.setText("--");
+                    mDelta.setText("");
+                    mTimestamp.setText("--");
+                    if (chart != null) chart.setLineChartData(new LineChartData());
+                    invalidate();
+                }
+                return;
+            }
             DataMap dataMap;
             Bundle bundle = intent.getExtras();
             String extra_status_line = bundle.getString("extra_status_line");

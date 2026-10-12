@@ -30,6 +30,24 @@ class SendToDataLayerThread extends AsyncTask<DataMap,Void,Void> {
     private static long lastlock = 0;
     private static final boolean testlockup = false; // always false in production
     String path;
+    private final long sourceGeneration = com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.current().generation;
+
+    static boolean sendAllowed(String path, long generation) {
+        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.isSecondary()) return false;
+        switch (path) {
+            case "/nightscout_watch_data":
+            case "/xdrip_plus_watch_bg_data":
+            case "/xdrip_plus_watch_sensor_data":
+            case "/xdrip_plus_watch_cal_data":
+            case "/xdrip_plus_watch_activebtdevice_data":
+            case "/xdrip_plus_watch_pref_data":
+            case "/xdrip_plus_watch_g5_queue":
+                return com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed()
+                        && generation == com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.current().generation;
+            default:
+                return true;
+        }
+    }
 
     SendToDataLayerThread(String path, GoogleApiClient pGoogleApiClient) {
         this.path = path;
@@ -84,6 +102,15 @@ class SendToDataLayerThread extends AsyncTask<DataMap,Void,Void> {
             for (Node node : nodes.getNodes()) {
                 state = 3;
                 for (DataMap dataMap : params) {
+                    if (!sendAllowed(path, sourceGeneration)) return;
+                    dataMap.putString("dual_g6_phone_epoch",
+                            com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.phoneEpoch());
+                    if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.configuredAtStartup()) {
+                        dataMap.putBoolean("dual_g6_source", true);
+                        dataMap.putBoolean("dual_g6_enabled", com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.enabledAtStartup());
+                        dataMap.putLong("dual_g6_generation", sourceGeneration);
+                        dataMap.putString("dual_g6_transmitter", com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.transmitterId());
+                    }
                     state = 4;
                     PutDataMapRequest putDMR = PutDataMapRequest.create(path);
                     state = 5;
@@ -108,10 +135,10 @@ class SendToDataLayerThread extends AsyncTask<DataMap,Void,Void> {
                     state = 9;
                 }
             }
-            state = 0;
         } catch (Exception e) {
             UserError.Log.e(TAG, "Got exception in sendToWear: " + e.toString());
         } finally {
+            state = 0;
             lastlock=0;
             lock.unlock();
         }

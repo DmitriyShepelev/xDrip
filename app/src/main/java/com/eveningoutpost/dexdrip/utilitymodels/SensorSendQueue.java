@@ -45,6 +45,7 @@ public class SensorSendQueue extends Model {
     }
 
     public static void addToQueue(Sensor sensor) {
+        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed()) return;
         SendToFollower(sensor);
         SensorSendQueue sensorSendQueue = new SensorSendQueue();
         sensorSendQueue.sensor = sensor;
@@ -53,6 +54,7 @@ public class SensorSendQueue extends Model {
     }
     
     public static void SendToFollower(Sensor sensor) {
+        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed()) return;
        // SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(xdrip.getAppContext());
         if(Home.get_master()) {
             GcmActivity.syncSensor(sensor, true);

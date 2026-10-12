@@ -236,6 +236,13 @@ public class CollectionServiceStarter {
     }
 
     private void start(Context context, String collection_method) {
+        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.configuredAtStartup()
+                && (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.nativeCollectionSettings(Pref.getInstance())
+                || com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.enabledAtStartup()
+                && !com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.nativeSettings(Pref.getInstance()))) {
+            Log.e(TAG, "Saved G6 sensor histories require native phone collection; refusing another data source");
+            return;
+        }
         Log.d(TAG, "start called: " + collection_method);
         this.mContext = context;
         xdrip.checkAppContext(context);
@@ -361,6 +368,11 @@ public class CollectionServiceStarter {
 
 
     public static void restartCollectionServiceBackground() {
+        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.isSecondary()) {
+            Inevitable.task("restart-secondary-g6-collector", 500,
+                    com.eveningoutpost.dexdrip.cgm.dualg6.SecondaryG6Service::restart);
+            return;
+        }
         Log.d(TAG, "restartCollectionServiceBackground Restart no args");
         Inevitable.task("restart-collection-service", 500, CollectionServiceStarter::queueRestart);
     }
@@ -421,6 +433,7 @@ public class CollectionServiceStarter {
     }
 
     private void startBtG5Service() {
+        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.collectorAllowed()) return;
         // Log.d(TAG,"stopping G5 service");
         // stopG5Service(); // TODO diabled due to multiple service restarts but others may suffer same problems - needs rework
         Log.d(TAG, "starting G5 service");
@@ -431,6 +444,7 @@ public class CollectionServiceStarter {
         } else {
             Ob1G5CollectionService.keep_running = true;
             startServiceCompat(new Intent(this.mContext, Ob1G5CollectionService.class));
+            com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.startSecondary(this.mContext);
         }
         //}
     }

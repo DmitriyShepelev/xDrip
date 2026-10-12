@@ -2503,8 +2503,18 @@ public class Preferences extends BasePreferenceActivity implements SearchPrefere
             });
             TxIdHelper.attachValidator(transmitterId.getEditText());
             transmitterId.setOnPreferenceChangeListener((preference, newValue) -> {
+                if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.acceptsTransmitterId((String) newValue)) {
+                    UserError.Log.e(TAG, "Cannot change a transmitter bound to a retained sensor history");
+                    JoH.static_toast_long(gs(R.string.dual_g6_locked_transmitter));
+                    return false;
+                }
 
                 TxIdHelper.handleTransmitterEntry((String)newValue, getActivity(), transmitterId1 -> {
+                    if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.acceptsTransmitterId(transmitterId1)) {
+                        UserError.Log.e(TAG, "Cannot replace a configured G6 transmitter");
+                        JoH.static_toast_long(gs(R.string.dual_g6_locked_transmitter));
+                        return;
+                    }
                     Pref.setString(preference.getKey(), transmitterId1); // save the accepted value
                     ((EditTextPreference)preference).setText(transmitterId1); // update active value
 
@@ -3220,4 +3230,3 @@ public class Preferences extends BasePreferenceActivity implements SearchPrefere
         return true;
     }
 }
-

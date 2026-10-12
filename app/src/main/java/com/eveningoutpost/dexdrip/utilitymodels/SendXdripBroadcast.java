@@ -15,6 +15,16 @@ import static com.eveningoutpost.dexdrip.xdrip.getAppContext;
 public class SendXdripBroadcast {
 
     public static void send(final Intent intent, final Bundle bundle) {
+        if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.isSecondary()) return;
+        if (Intents.ACTION_NEW_BG_ESTIMATE.equals(intent.getAction())
+                || Intents.ACTION_STATUS_UPDATE.equals(intent.getAction())) {
+            com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.withDefaultOutput(() -> sendNow(intent, bundle));
+        } else {
+            sendNow(intent, bundle);
+        }
+    }
+
+    private static void sendNow(final Intent intent, final Bundle bundle) {
         if (bundle != null) intent.putExtras(bundle);
         intent.addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES);
 

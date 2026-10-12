@@ -56,6 +56,11 @@ public class NewDataObserver {
 
     // when we receive new glucose reading we want to propagate
     public static void newBgReading(BgReading bgReading, boolean is_follower) {
+        com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.withDefaultOutput(() ->
+                sendNewBgReading(bgReading, is_follower));
+    }
+
+    private static void sendNewBgReading(BgReading bgReading, boolean is_follower) {
         fixFutureTime(bgReading);
 
         Poller.reading();

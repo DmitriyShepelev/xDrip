@@ -22,6 +22,7 @@ public class SyncService extends IntentService {
 
     @Override
     protected void onHandleIntent(Intent intent) {
+        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed()) return;
         Log.d(TAG, "STARTING INTENT SERVICE");
         attemptSend();
     }
@@ -43,6 +44,7 @@ public class SyncService extends IntentService {
     }
 
     public static void startSyncService(long delay) {
+        if (!com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.outputsAllowed()) return;
         Log.d("SyncService", "static starting Sync service delay: " + delay);
         if (delay == 0) {
             xdrip.getAppContext().startService(new Intent(xdrip.getAppContext(), SyncService.class));
