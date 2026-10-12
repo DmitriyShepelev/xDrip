@@ -31,6 +31,7 @@ public final class PhoneGlucoseSource {
     private static final String OLD_NODES = "dual-g6-retired-nodes";
     private static final String GENERATION = "dual-g6-phone-generation";
     private static final String TRANSMITTER = "dual-g6-phone-transmitter";
+    private static final String RESET_PENDING = "dual-g6-source-reset-pending";
 
     private PhoneGlucoseSource() { }
 
@@ -40,9 +41,10 @@ public final class PhoneGlucoseSource {
 
     public static synchronized boolean accept(DataMap data, boolean glucoseState, String originNode) {
         if (!glucoseState) return true;
+        completePendingReset();
         boolean hasRecordedSource = Pref.getBooleanDefaultFalse("dual-g6-phone-source")
                 || !PersistentStore.getString(TRANSMITTER).isEmpty();
-        if (data == null) return !hasRecordedSource;
+        if (data == null) return !hasRecordedSource && PersistentStore.getString(EPOCH).isEmpty();
         if (hasRecordedSource
                 && !data.getBoolean("dual_g6_source", false)) {
             String incomingEpoch = data.getString("dual_g6_phone_epoch", "");
@@ -58,6 +60,7 @@ public final class PhoneGlucoseSource {
     }
 
     private static boolean acceptSource(DataMap data, String originNode) {
+        completePendingReset();
         if (data == null) return true;
         boolean tagged = data.getBoolean("dual_g6_source", false);
         String previousEpoch = PersistentStore.getString(EPOCH);
@@ -82,15 +85,6 @@ public final class PhoneGlucoseSource {
                 || generation == previous && !source.isEmpty() && !source.equals(transmitter))) return false;
         boolean reset = rebaseline || tagged && (!source.equals(transmitter)
                 || data.getBoolean("dual_g6_unavailable", false));
-        if (reset) {
-            AlertPlayer.getPlayer().stopAlert(xdrip.getAppContext(), true, false);
-            BgReading.deleteALL();
-            new Delete().from(CalibrationSendQueue.class).execute();
-            new Delete().from(Calibration.class).execute();
-            new Delete().from(TransmitterData.class).execute();
-            new Delete().from(SensorSendQueue.class).execute();
-            new Delete().from(Sensor.class).execute();
-        }
         SharedPreferences.Editor state = PersistentStore.edit();
         if (rebaseline) {
             if (newEpoch && !previousEpoch.isEmpty()) oldEpochs.add(previousEpoch);
@@ -100,20 +94,33 @@ public final class PhoneGlucoseSource {
         }
         if (tagged) state.putLong(GENERATION, generation).putString(TRANSMITTER, transmitter);
         else if (rebaseline) state.putLong(GENERATION, 0).putString(TRANSMITTER, "");
-        if (reset) state.putLong("last_send_previous", 0);
+        if (reset) state.putLong("last_send_previous", 0).putBoolean(RESET_PENDING, true);
         if (!state.commit()) throw new IllegalStateException("Cannot save watch glucose source");
+        completePendingReset();
         Pref.setBoolean("dual-g6-phone-source", tagged && data.getBoolean("dual_g6_enabled", false));
         if (tagged && data.getBoolean("dual_g6_enabled", false)) {
             Pref.setBoolean("enable_wearG5", false);
             Pref.setBoolean("force_wearG5", false);
         }
-        if (reset) {
-            LocalBroadcastManager.getInstance(xdrip.getAppContext()).sendBroadcast(
-                    new Intent(Intent.ACTION_SEND).putExtra(EXTRA_SOURCE_RESET, true));
-            BgTileService.refresh();
-            CustomComplicationProviderService.refresh();
-        }
         return true;
+    }
+
+    private static void completePendingReset() {
+        if (!PersistentStore.getBoolean(RESET_PENDING)) return;
+        AlertPlayer.getPlayer().stopAlert(xdrip.getAppContext(), true, false);
+        BgReading.deleteALL();
+        new Delete().from(CalibrationSendQueue.class).execute();
+        new Delete().from(Calibration.class).execute();
+        new Delete().from(TransmitterData.class).execute();
+        new Delete().from(SensorSendQueue.class).execute();
+        new Delete().from(Sensor.class).execute();
+        if (!PersistentStore.edit().putBoolean(RESET_PENDING, false).commit()) {
+            throw new IllegalStateException("Cannot complete watch glucose source reset");
+        }
+        LocalBroadcastManager.getInstance(xdrip.getAppContext()).sendBroadcast(
+                new Intent(Intent.ACTION_SEND).putExtra(EXTRA_SOURCE_RESET, true));
+        BgTileService.refresh();
+        CustomComplicationProviderService.refresh();
     }
 
     private static boolean validEpoch(String epoch) {

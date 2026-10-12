@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.os.Looper;
 
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
@@ -24,6 +25,8 @@ import org.junit.Test;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Proxy;
 import java.util.Collections;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -38,7 +41,8 @@ public class PhoneGlucoseSourceTest extends RobolectricTestWithConfig {
         PersistentStore.setString("dual-g6-phone-epoch", "");
         PersistentStore.setString("dual-g6-phone-node", "");
         PersistentStore.edit().putStringSet("dual-g6-retired-epochs", Collections.emptySet())
-                .putStringSet("dual-g6-retired-nodes", Collections.emptySet()).commit();
+                .putStringSet("dual-g6-retired-nodes", Collections.emptySet())
+                .putBoolean("dual-g6-source-reset-pending", false).commit();
         Pref.setBoolean("dual-g6-phone-source", false);
         BgReading.deleteALL();
         new Delete().from(CalibrationSendQueue.class).execute();
@@ -71,6 +75,25 @@ public class PhoneGlucoseSourceTest extends RobolectricTestWithConfig {
         reading.raw_data = -0.1597;
         reading.uuid = java.util.UUID.randomUUID().toString();
         reading.save();
+    }
+
+    private SharedPreferences failingCommit(SharedPreferences stored, int firstFailure) {
+        AtomicInteger commits = new AtomicInteger();
+        ClassLoader loader = getClass().getClassLoader();
+        return (SharedPreferences) Proxy.newProxyInstance(loader, new Class<?>[]{SharedPreferences.class},
+                (proxy, method, args) -> {
+                    if ("edit".equals(method.getName())) {
+                        SharedPreferences.Editor realEditor = stored.edit();
+                        return Proxy.newProxyInstance(loader, new Class<?>[]{SharedPreferences.Editor.class},
+                                (editor, editMethod, editArgs) -> {
+                                    if ("commit".equals(editMethod.getName())
+                                            && commits.incrementAndGet() >= firstFailure) return false;
+                                    Object result = editMethod.invoke(realEditor, editArgs);
+                                    return result == realEditor ? editor : result;
+                                });
+                    }
+                    return method.invoke(stored, args);
+                });
     }
 
     @Test
@@ -219,7 +242,74 @@ public class PhoneGlucoseSourceTest extends RobolectricTestWithConfig {
         assertFalse(Pref.getBooleanDefaultFalse("dual-g6-phone-source"));
         assertEquals("", PersistentStore.getString("dual-g6-phone-transmitter"));
         assertFalse(PhoneGlucoseSource.accept(new DataMap(), true));
+        assertFalse(PhoneGlucoseSource.accept(null, true));
         assertFalse(PhoneGlucoseSource.accept(old, true, "old-phone"));
+    }
+
+    @Test
+    public void failedIdentityCommitLeavesGlucoseHistoryIntact() throws Exception {
+        String first = "00000000-0000-4000-8000-000000000001";
+        String second = "00000000-0000-4000-8000-000000000002";
+        DataMap old = sourceWithEpoch(8, "8HAB12", first);
+        DataMap replacement = sourceWithEpoch(1, "8HCD34", second);
+        assertTrue(PhoneGlucoseSource.accept(old, true, "old-phone"));
+        reading(111);
+        Field field = PersistentStore.class.getDeclaredField("prefs");
+        field.setAccessible(true);
+        SharedPreferences stored = (SharedPreferences) field.get(null);
+        field.set(null, failingCommit(stored, 1));
+        try {
+            try {
+                PhoneGlucoseSource.accept(replacement, true, "new-phone");
+                fail("Source changed without persisting its identity");
+            } catch (IllegalStateException expected) {
+                assertTrue(expected.getMessage().contains("save watch glucose source"));
+            }
+        } finally {
+            field.set(null, stored);
+        }
+        assertEquals(1, new Select().from(BgReading.class).count());
+        assertEquals(first, PersistentStore.getString("dual-g6-phone-epoch"));
+        assertFalse(PersistentStore.getBoolean("dual-g6-source-reset-pending"));
+        assertTrue(PhoneGlucoseSource.accept(replacement, true, "new-phone"));
+        assertEquals(0, new Select().from(BgReading.class).count());
+        assertFalse(PhoneGlucoseSource.accept(old, true, "old-phone"));
+    }
+
+    @Test
+    public void failedResetCompletionBlocksPacketsUntilGlucoseCleanupCanFinish() throws Exception {
+        String first = "00000000-0000-4000-8000-000000000001";
+        String second = "00000000-0000-4000-8000-000000000002";
+        DataMap old = sourceWithEpoch(8, "8HAB12", first);
+        DataMap replacement = sourceWithEpoch(1, "8HCD34", second);
+        assertTrue(PhoneGlucoseSource.accept(old, true, "old-phone"));
+        reading(111);
+        Field field = PersistentStore.class.getDeclaredField("prefs");
+        field.setAccessible(true);
+        SharedPreferences stored = (SharedPreferences) field.get(null);
+        field.set(null, failingCommit(stored, 2));
+        try {
+            try {
+                PhoneGlucoseSource.accept(replacement, true, "new-phone");
+                fail("Accepted a source with an incomplete glucose reset");
+            } catch (IllegalStateException expected) {
+                assertTrue(expected.getMessage().contains("complete watch glucose source reset"));
+            }
+            assertTrue(PersistentStore.getBoolean("dual-g6-source-reset-pending"));
+            assertEquals(second, PersistentStore.getString("dual-g6-phone-epoch"));
+            assertEquals(0, new Select().from(BgReading.class).count());
+            try {
+                PhoneGlucoseSource.accept(old, true, "old-phone");
+                fail("Accepted retired glucose while the reset was pending");
+            } catch (IllegalStateException expected) {
+                assertTrue(expected.getMessage().contains("complete watch glucose source reset"));
+            }
+        } finally {
+            field.set(null, stored);
+        }
+        assertFalse(PhoneGlucoseSource.accept(old, true, "old-phone"));
+        assertFalse(PersistentStore.getBoolean("dual-g6-source-reset-pending"));
+        assertTrue(PhoneGlucoseSource.accept(replacement, true, "new-phone"));
     }
 
     @Test
