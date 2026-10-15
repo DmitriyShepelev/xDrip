@@ -240,19 +240,20 @@ public final class SensorsActivity extends BaseAppCompatActivity {
         loading = true;
         worker.execute(() -> {
             Bundle[] data = new Bundle[2];
-            String failure = null;
-            try {
-                data[state.defaultProfile] = SensorData.snapshot();
-                data[1 - state.defaultProfile] = getContentResolver().call(DualG6.secondaryUri(this),
-                        "snapshot", null, DualG6.request(this, state, 1 - state.defaultProfile));
-            } catch (IllegalArgumentException | IllegalStateException | SecurityException e) {
-                failure = e.getMessage();
+            String[] failures = new String[2];
+            for (int profile = 0; profile < 2; profile++) {
+                try {
+                    data[profile] = profile == state.defaultProfile ? SensorData.snapshot()
+                            : getContentResolver().call(DualG6.secondaryUri(this), "snapshot", null,
+                            DualG6.request(this, state, profile));
+                } catch (IllegalArgumentException | IllegalStateException | SecurityException e) {
+                    failures[profile] = e.getMessage();
+                }
             }
-            String error = failure;
             handler.post(() -> {
                 loading = false;
                 if (!visible || state.generation != DualG6.current().generation) return;
-                for (int i = 0; i < 2; i++) render(i, data[i], error);
+                for (int i = 0; i < 2; i++) render(i, data[i], failures[i]);
             });
         });
     }

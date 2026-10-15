@@ -15,7 +15,7 @@
     <string name="dual_g6_not_available">Not available</string>
     <string name="dual_g6_none">None</string>
     <string name="dual_g6_battery">Battery: %1$s</string>
-    <string name="dual_g6_battery_voltages">A/B %1$d/%2$d mV (checked %3$s)</string>
+    <string name="dual_g6_battery_voltages">A/B %1$d/%2$d (checked %3$s)</string>
     <string name="dual_g6_saved_code">Saved sensor code: %1$s</string>
     <string name="dual_g6_local_session">Local session started: %1$s</string>
     <string name="dual_g6_no_local_session">No active local session</string>

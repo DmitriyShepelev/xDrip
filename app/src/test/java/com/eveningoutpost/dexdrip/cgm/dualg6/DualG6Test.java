@@ -791,15 +791,15 @@ public class DualG6Test extends RobolectricTestWithConfig {
         assertEquals(0, SensorData.snapshot().getLong("batteryTime"));
         PersistentStore.setLong(G5BaseService.G5_BATTERY_FROM_MARKER + pair.first, 0);
         PersistentStore.setBytes(G5BaseService.G5_BATTERY_MARKER + pair.first,
-                new byte[]{0x23, 0, 0x50, 0x0b, 0x38, 0x0b, 0, 0, 0, 0});
+                new byte[]{0x23, 0, 0x2c, 0x01, 0x27, 0x01, 0, 0, 0, 0});
         assertEquals(0, SensorData.snapshot().getLong("batteryTime"));
         PersistentStore.setLong(G5BaseService.G5_BATTERY_FROM_MARKER + pair.first, now - Constants.DAY_IN_MS);
         Bundle first = SensorData.snapshot();
         assertEquals(pair.first, first.getString("transmitterId"));
         assertEquals("5915", first.getString("sensorCode"));
         assertEquals(firstSensor.started_at, first.getLong("sessionStarted"));
-        assertEquals(2896, first.getInt("batteryA"));
-        assertEquals(2872, first.getInt("batteryB"));
+        assertEquals(300, first.getInt("batteryA"));
+        assertEquals(295, first.getInt("batteryB"));
 
         activate(true);
         Bundle missing = SensorData.snapshot();
@@ -830,7 +830,7 @@ public class DualG6Test extends RobolectricTestWithConfig {
                 SensorsActivity.class, "details").get(activity);
         render.invoke(activity, 0, first, null);
         render.invoke(activity, 1, missing, null);
-        assertTrue(details[0].getText().toString().contains("2896/2872 mV"));
+        assertTrue(details[0].getText().toString().contains("300/295 (checked"));
         assertTrue(details[0].getText().toString().contains("5915"));
         assertTrue(details[1].getText().toString().contains("No active local session"));
         assertTrue(details[1].getText().toString().contains("None since collector started"));
@@ -838,10 +838,10 @@ public class DualG6Test extends RobolectricTestWithConfig {
         render.invoke(activity, 1, second, null);
         assertTrue(details[1].getText().toString().contains("Warming Up"));
         assertTrue(details[1].getText().toString().contains("0000"));
-        assertFalse(details[1].getText().toString().contains("2896"));
+        assertFalse(details[1].getText().toString().contains("300/295"));
         render.invoke(activity, 1, first, null);
         assertTrue(details[1].getText().toString().contains("different transmitter"));
-        assertFalse(details[1].getText().toString().contains("2896"));
+        assertFalse(details[1].getText().toString().contains("300/295"));
         activity.finish();
     }
 
@@ -858,6 +858,10 @@ public class DualG6Test extends RobolectricTestWithConfig {
         assertEquals("Start G6 Sensor", pending[0]);
         assertTrue(pending[1].startsWith("Calibrate "));
         assertEquals(2, Ob1G5StateMachine.queueSize());
+        clearQueue();
+        assertEquals(0, Ob1G5StateMachine.queueSize());
+        assertArrayEquals(pending, SensorData.snapshot().getStringArray("pendingCommands"));
+        assertEquals(0, Ob1G5StateMachine.queueSize());
         SensorsActivity activity = org.robolectric.Robolectric.buildActivity(SensorsActivity.class).create().get();
         java.lang.reflect.Method render = SensorsActivity.class.getDeclaredMethod(
                 "render", int.class, Bundle.class, String.class);
@@ -866,6 +870,7 @@ public class DualG6Test extends RobolectricTestWithConfig {
         android.widget.TextView[] details = (android.widget.TextView[]) field(
                 SensorsActivity.class, "details").get(activity);
         assertTrue(details[0].getText().toString().contains("Start G6 Sensor, Calibrate"));
+        assertEquals(0, Ob1G5StateMachine.queueSize());
         activity.finish();
         activate(true);
         Bundle secondary = SensorData.snapshot();
@@ -873,6 +878,17 @@ public class DualG6Test extends RobolectricTestWithConfig {
         activate(false);
         Ob1G5StateMachine.restoreQueue();
         assertArrayEquals(pending, SensorData.snapshot().getStringArray("pendingCommands"));
+    }
+
+    @Test
+    public void unreadableSavedCommandsDoNotAppearAsNoPendingCommands() throws Exception {
+        PersistentStore.setString("Ob1-saved-queue", "{not valid json}");
+        try {
+            SensorData.snapshot();
+            fail("Corrupted saved commands were presented as an empty queue");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("Cannot read saved native command queue"));
+        }
     }
 
     @Test

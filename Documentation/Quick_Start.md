@@ -25,9 +25,9 @@ There is **no automatic fallback**, averaging or substitution if the
 default is stale, warming up, stopped or unavailable.
 
 The Sensors screen shows both transmitters' read-only details together above
-their current readings and separate 24-hour graphs: last checked battery
-voltages, saved sensor code, local session start, last known transmitter state,
-last connection since the collector started, and pending commands. Missing
+their current readings and separate 24-hour graphs: last checked raw battery
+voltage readings (A/B), saved sensor code, local session start, last known
+transmitter state, last connection since the collector started, and pending commands. Missing
 details are shown as unavailable; a local session start alone does not prove
 that the transmitter accepted it. The regular Settings page remains tied to
 the selected default. Graph interaction never changes the default. Gaps and

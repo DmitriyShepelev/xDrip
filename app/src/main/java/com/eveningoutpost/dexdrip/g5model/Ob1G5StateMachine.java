@@ -1252,12 +1252,7 @@ public class Ob1G5StateMachine {
     public static void injectQueueJson(String json) {
         try {
             if (json == null || json.length() == 0) return;
-            final Type queueType = new TypeToken<ArrayList<Ob1Work>>() {
-            }.getType();
-            final List<Ob1Work> queue = new com.google.gson.GsonBuilder()
-                    .excludeFieldsWithoutExposeAnnotation()
-                    .registerTypeAdapter(BaseMessage.class, new NativeCommandDeserializer())
-                    .create().fromJson(json, queueType);
+            final List<Ob1Work> queue = parseQueueJson(json);
             synchronized (commandQueue) {
                 commandQueue.clear();
                 commandQueue.addAll(queue);
@@ -1270,6 +1265,15 @@ public class Ob1G5StateMachine {
                         null, Constants.G5_START_REJECT, false, false, false);
             }
         }
+    }
+
+    private static List<Ob1Work> parseQueueJson(String json) {
+        final Type queueType = new TypeToken<ArrayList<Ob1Work>>() {
+        }.getType();
+        return new com.google.gson.GsonBuilder()
+                .excludeFieldsWithoutExposeAnnotation()
+                .registerTypeAdapter(BaseMessage.class, new NativeCommandDeserializer())
+                .create().fromJson(json, queueType);
     }
 
     public static String extractDexTime() {
@@ -1335,9 +1339,30 @@ public class Ob1G5StateMachine {
 
     public static String[] getQueueItemNames() {
         synchronized (commandQueue) {
-            final String[] names = new String[commandQueue.size()];
+            Iterable<Ob1Work> items = commandQueue;
+            int count = commandQueue.size();
+            if (count == 0 && !backup_loaded) {
+                // Inspect saved commands without restoring them into the live collector queue.
+                String saved = PersistentStore.getString(PREF_SAVED_QUEUE);
+                if (saved != null && !saved.isEmpty()) {
+                    try {
+                        List<Ob1Work> stored = parseQueueJson(saved);
+                        if (stored == null) throw new IllegalStateException("Saved native command queue is empty");
+                        items = stored;
+                        count = stored.size();
+                    } catch (RuntimeException e) {
+                        throw new IllegalStateException("Cannot read saved native command queue", e);
+                    }
+                }
+            }
+            final String[] names = new String[count];
             int index = 0;
-            for (Ob1Work item : commandQueue) names[index++] = item.text;
+            for (Ob1Work item : items) {
+                if (item == null || item.text == null) {
+                    throw new IllegalStateException("Invalid saved native command queue");
+                }
+                names[index++] = item.text;
+            }
             return names;
         }
     }
