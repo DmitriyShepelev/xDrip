@@ -108,6 +108,7 @@ public class DualG6Test extends RobolectricTestWithConfig {
     private void clearQueue() throws Exception {
         ((Collection<?>) field(Ob1G5StateMachine.class, "commandQueue").get(null)).clear();
         field(Ob1G5StateMachine.class, "backup_loaded").set(null, false);
+        field(Ob1G5StateMachine.class, "queueRecoveryFailed").set(null, false);
         field(Ob1G5CollectionService.class, "transmitterID").set(null, null);
         Ob1G5CollectionService.lastSensorState = null;
         Ob1G5CollectionService.static_last_connected = 0;
@@ -888,6 +889,14 @@ public class DualG6Test extends RobolectricTestWithConfig {
             fail("Corrupted saved commands were presented as an empty queue");
         } catch (IllegalStateException expected) {
             assertTrue(expected.getMessage().contains("Cannot read saved native command queue"));
+        }
+        Ob1G5StateMachine.restoreQueue();
+        assertEquals(0, Ob1G5StateMachine.queueSize());
+        try {
+            SensorData.snapshot();
+            fail("Failed queue recovery was presented as no pending commands");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("Saved native command recovery failed"));
         }
     }
 

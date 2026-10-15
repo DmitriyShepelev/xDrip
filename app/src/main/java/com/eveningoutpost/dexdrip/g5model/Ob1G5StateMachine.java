@@ -135,6 +135,7 @@ public class Ob1G5StateMachine {
     private static volatile BgReading lastGlucoseBgReading;
     private static volatile AuthRequestTxMessage lastAuthPacket;
     private static volatile boolean backup_loaded = false;
+    private static volatile boolean queueRecoveryFailed = false;
     private static final int OLDEST_RAW = 300 * 24 * 60 * 60; // 300 days
     private static volatile long relAutoSessionStartTime = HOUR_IN_MS * 3;
 
@@ -1233,6 +1234,7 @@ public class Ob1G5StateMachine {
         final String queue_json = extractQueueJson();
         if (!(queue_json == null ? "" : queue_json).equals(PersistentStore.getString(PREF_SAVED_QUEUE))) {
             PersistentStore.setString(PREF_SAVED_QUEUE, queue_json);
+            queueRecoveryFailed = false;
             UserError.Log.d(TAG, "Saved queue stream backup: " + queue_json);
         }
     }
@@ -1251,14 +1253,19 @@ public class Ob1G5StateMachine {
     @SuppressWarnings("WeakerAccess")
     public static void injectQueueJson(String json) {
         try {
-            if (json == null || json.length() == 0) return;
+            if (json == null || json.length() == 0) {
+                queueRecoveryFailed = false;
+                return;
+            }
             final List<Ob1Work> queue = parseQueueJson(json);
             synchronized (commandQueue) {
                 commandQueue.clear();
                 commandQueue.addAll(queue);
             }
+            queueRecoveryFailed = false;
             UserError.Log.d(TAG, "Replaced queue with stream: " + json);
         } catch (Exception e) {
+            queueRecoveryFailed = true;
             UserError.Log.d(TAG, "Got error processing queue injection: " + e);
             if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.enabledAtStartup()) {
                 JoH.showNotification("Native command recovery failed", "Open Sensors and check the pending command",
@@ -1341,6 +1348,9 @@ public class Ob1G5StateMachine {
         synchronized (commandQueue) {
             Iterable<Ob1Work> items = commandQueue;
             int count = commandQueue.size();
+            if (count == 0 && queueRecoveryFailed) {
+                throw new IllegalStateException("Saved native command recovery failed");
+            }
             if (count == 0 && !backup_loaded) {
                 // Inspect saved commands without restoring them into the live collector queue.
                 String saved = PersistentStore.getString(PREF_SAVED_QUEUE);
