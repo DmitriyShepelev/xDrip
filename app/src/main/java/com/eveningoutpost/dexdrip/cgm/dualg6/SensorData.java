@@ -3,6 +3,7 @@ package com.eveningoutpost.dexdrip.cgm.dualg6;
 import android.os.Bundle;
 
 import com.eveningoutpost.dexdrip.g5model.BatteryInfoRxMessage;
+import com.eveningoutpost.dexdrip.g5model.CalibrationState;
 import com.eveningoutpost.dexdrip.g5model.DexSyncKeeper;
 import com.eveningoutpost.dexdrip.g5model.DexTimeKeeper;
 import com.eveningoutpost.dexdrip.g5model.G6CalibrationParameters;
@@ -54,8 +55,8 @@ public final class SensorData {
         BgReading latest = BgReading.last();
         result.putLong("latestTime", latest == null ? 0 : latest.timestamp);
         result.putDouble("latestGlucose", latest == null ? 0 : latest.calculated_value);
-        result.putString("state", Ob1G5CollectionService.lastSensorState == null
-                ? "Waiting for transmitter" : Ob1G5CollectionService.lastSensorState.getText());
+        CalibrationState lastState = Ob1G5CollectionService.lastKnownSensorState();
+        result.putString("state", lastState == null ? "Waiting for transmitter" : lastState.getText());
         result.putString("notice", PersistentStore.getString("dual-g6-notice"));
         result.putString("queue", Ob1G5StateMachine.getFirstQueueItemName());
         result.putStringArray("pendingCommands", Ob1G5StateMachine.getQueueItemNames());
@@ -71,6 +72,7 @@ public final class SensorData {
                 throw new IllegalStateException("Cannot save G6 sensor command state");
             }
             Ob1G5StateMachine.restoreQueue();
+            Ob1G5StateMachine.getQueueItemNames();
             long now = JoH.tsl();
             if ("start".equals(operation)) {
                 String code = request.getString("code", "");

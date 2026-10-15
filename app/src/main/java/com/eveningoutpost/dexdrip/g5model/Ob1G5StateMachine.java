@@ -33,6 +33,7 @@ import com.eveningoutpost.dexdrip.utils.PowerStateReceiver;
 import com.eveningoutpost.dexdrip.utils.bt.Mimeograph;
 import com.eveningoutpost.dexdrip.wearintegration.WatchUpdaterService;
 import com.eveningoutpost.dexdrip.xdrip;
+import com.google.gson.JsonParseException;
 import com.google.gson.reflect.TypeToken;
 import com.polidea.rxandroidble2.RxBleConnection;
 import com.polidea.rxandroidble2.exceptions.BleCannotSetCharacteristicNotificationException;
@@ -1277,10 +1278,17 @@ public class Ob1G5StateMachine {
     private static List<Ob1Work> parseQueueJson(String json) {
         final Type queueType = new TypeToken<ArrayList<Ob1Work>>() {
         }.getType();
-        return new com.google.gson.GsonBuilder()
+        final List<Ob1Work> queue = new com.google.gson.GsonBuilder()
                 .excludeFieldsWithoutExposeAnnotation()
                 .registerTypeAdapter(BaseMessage.class, new NativeCommandDeserializer())
                 .create().fromJson(json, queueType);
+        if (queue == null) throw new JsonParseException("Invalid native command queue");
+        for (Ob1Work item : queue) {
+            if (item == null || item.msg == null || item.text == null || item.text.isEmpty()) {
+                throw new JsonParseException("Invalid native command queue item");
+            }
+        }
+        return queue;
     }
 
     public static String extractDexTime() {
@@ -1348,7 +1356,7 @@ public class Ob1G5StateMachine {
         synchronized (commandQueue) {
             Iterable<Ob1Work> items = commandQueue;
             int count = commandQueue.size();
-            if (count == 0 && queueRecoveryFailed) {
+            if (queueRecoveryFailed) {
                 throw new IllegalStateException("Saved native command recovery failed");
             }
             if (count == 0 && !backup_loaded) {
@@ -1368,7 +1376,7 @@ public class Ob1G5StateMachine {
             final String[] names = new String[count];
             int index = 0;
             for (Ob1Work item : items) {
-                if (item == null || item.text == null) {
+                if (item == null || item.msg == null || item.text == null || item.text.isEmpty()) {
                     throw new IllegalStateException("Invalid saved native command queue");
                 }
                 names[index++] = item.text;
@@ -1559,7 +1567,7 @@ public class Ob1G5StateMachine {
             if (!commandQueue.isEmpty()) {
                 final Ob1Work unit = commandQueue.poll();
                 if (unit != null) {
-                    changed = true;
+                    changed = unit.streamable();
                     reprocessTxMessage(unit.msg);
                     if (unit.retry < 5 && JoH.msSince(unit.timestamp) < HOUR_IN_MS * 8) {
                         unit.preWrite();
