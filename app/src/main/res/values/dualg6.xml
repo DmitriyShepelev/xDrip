@@ -12,6 +12,18 @@
     <string name="dual_g6_default">default source</string>
     <string name="dual_g6_history_only">history only</string>
     <string name="dual_g6_loading">Loading this sensor…</string>
+    <string name="dual_g6_not_available">Not available</string>
+    <string name="dual_g6_none">None</string>
+    <string name="dual_g6_battery">Battery: %1$s</string>
+    <string name="dual_g6_battery_voltages">A/B %1$d/%2$d mV (checked %3$s)</string>
+    <string name="dual_g6_saved_code">Saved sensor code: %1$s</string>
+    <string name="dual_g6_local_session">Local session started: %1$s</string>
+    <string name="dual_g6_no_local_session">No active local session</string>
+    <string name="dual_g6_transmitter_state">Last known transmitter state: %1$s</string>
+    <string name="dual_g6_last_connection">Last connection: %1$s</string>
+    <string name="dual_g6_no_connection">None since collector started</string>
+    <string name="dual_g6_pending_commands">Pending commands: %1$s</string>
+    <string name="dual_g6_last_notice">Last notice (may be old): %1$s</string>
     <string name="dual_g6_start">Start this sensor session</string>
     <string name="dual_g6_stop">Stop this sensor session</string>
     <string name="dual_g6_stop_sensor">Stop G6 %1$s?</string>
@@ -27,6 +39,7 @@
     <string name="dual_g6_calibration_help">Enter a current fingerstick in your configured glucose units (40–400 mg/dL or 2.2–22.2 mmol/L). Only this transmitter receives the calibration.</string>
     <string name="dual_g6_queued">Command queued for the selected transmitter’s next connection. Check its sensor status for acceptance or rejection.</string>
     <string name="dual_g6_unavailable">This sensor is unavailable. No reading from the other sensor is substituted.</string>
+    <string name="dual_g6_wrong_transmitter">Collector data belongs to a different transmitter. Reopen Sensors after both collectors restart.</string>
     <string name="dual_g6_no_reading">No reading from this sensor</string>
     <string name="dual_g6_stale">STALE / no current reading — no fallback</string>
     <string name="dual_g6_hours">Hours before now (24-hour history)</string>

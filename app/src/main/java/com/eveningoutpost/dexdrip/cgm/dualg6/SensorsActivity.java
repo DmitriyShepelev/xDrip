@@ -4,6 +4,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
+import android.text.TextUtils;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -22,6 +23,7 @@ import com.eveningoutpost.dexdrip.utilitymodels.Constants;
 import com.eveningoutpost.dexdrip.utilitymodels.Pref;
 import com.eveningoutpost.dexdrip.utilitymodels.Unitized;
 
+import java.text.DateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -38,6 +40,7 @@ public final class SensorsActivity extends BaseAppCompatActivity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final TextView[] readings = new TextView[2];
+    private final TextView[] details = new TextView[2];
     private final LineChartView[] charts = new LineChartView[2];
     private DualG6.State state;
     private boolean visible;
@@ -113,6 +116,14 @@ public final class SensorsActivity extends BaseAppCompatActivity {
             group.check(88120 + state.defaultProfile);
             confirmRestart(state.select(profile));
         });
+        LinearLayout summaries = new LinearLayout(this);
+        for (int profile = 0; profile < 2; profile++) {
+            details[profile] = new TextView(this);
+            details[profile].setText(R.string.dual_g6_loading);
+            details[profile].setPadding(0, padding / 2, profile == 0 ? padding / 2 : 0, padding / 2);
+            summaries.addView(details[profile], new LinearLayout.LayoutParams(0, -2, 1));
+        }
+        layout.addView(summaries);
         for (int profile = 0; profile < 2; profile++) {
             final int selected = profile;
             TextView title = new TextView(this);
@@ -248,17 +259,23 @@ public final class SensorsActivity extends BaseAppCompatActivity {
 
     private void render(int profile, Bundle data, String failure) {
         LineChartData chart = new LineChartData();
-        if (data == null) {
-            readings[profile].setText(getString(R.string.dual_g6_unavailable)
-                    + (failure == null ? "" : "\n" + failure));
+        boolean wrongTransmitter = data != null && !state.transmitter(profile).equals(data.getString("transmitterId"));
+        String unavailable = getString(R.string.dual_g6_unavailable)
+                + (wrongTransmitter ? "\n" + getString(R.string.dual_g6_wrong_transmitter)
+                : failure == null ? "" : "\n" + failure);
+        if (data == null || wrongTransmitter) {
+            details[profile].setText(unavailable);
+            readings[profile].setText(unavailable);
         } else {
+            details[profile].setText(detailsText(profile, data));
             long time = data.getLong("latestTime");
             String value = time == 0 ? getString(R.string.dual_g6_no_reading)
                     : Unitized.unitized_string_static(data.getDouble("latestGlucose"))
-                    + "  " + java.text.DateFormat.getDateTimeInstance().format(new Date(time));
-            readings[profile].setText(value + "\n" + data.getString("state")
+                    + "  " + DateFormat.getDateTimeInstance().format(new Date(time));
+            String notice = data.getString("notice", "");
+            readings[profile].setText(value
                     + (SensorData.stale(time, JoH.tsl()) ? "\n" + getString(R.string.dual_g6_stale) : "")
-                    + "\n" + data.getString("notice", "") + "\n" + data.getString("queue", ""));
+                    + (notice.isEmpty() ? "" : "\n" + getString(R.string.dual_g6_last_notice, notice)));
             long[] times = data.getLongArray("timestamps");
             double[] values = data.getDoubleArray("glucose");
             String[] sessions = data.getStringArray("sessions");
@@ -275,6 +292,30 @@ public final class SensorsActivity extends BaseAppCompatActivity {
             chart.setAxisYLeft(new Axis().setHasLines(true).setName(Pref.getString("units", "mgdl")));
         }
         charts[profile].setLineChartData(chart);
+    }
+
+    private String detailsText(int profile, Bundle data) {
+        DateFormat format = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT);
+        long batteryTime = data.getLong("batteryTime");
+        String battery = batteryTime == 0 ? getString(R.string.dual_g6_not_available)
+                : getString(R.string.dual_g6_battery_voltages, data.getInt("batteryA"), data.getInt("batteryB"),
+                        format.format(new Date(batteryTime)));
+        String code = data.getString("sensorCode");
+        long started = data.getLong("sessionStarted");
+        long connected = data.getLong("lastConnected");
+        String[] commands = data.getStringArray("pendingCommands");
+        return getString(R.string.dual_g6_sensor_title, state.transmitter(profile),
+                getString(profile == state.defaultProfile ? R.string.dual_g6_default : R.string.dual_g6_history_only))
+                + "\n" + getString(R.string.dual_g6_battery, battery)
+                + "\n" + getString(R.string.dual_g6_saved_code,
+                        code == null || code.isEmpty() ? getString(R.string.dual_g6_not_available) : code)
+                + "\n" + getString(R.string.dual_g6_local_session,
+                        started == 0 ? getString(R.string.dual_g6_no_local_session) : format.format(new Date(started)))
+                + "\n" + getString(R.string.dual_g6_transmitter_state, data.getString("state"))
+                + "\n" + getString(R.string.dual_g6_last_connection,
+                        connected == 0 ? getString(R.string.dual_g6_no_connection) : format.format(new Date(connected)))
+                + "\n" + getString(R.string.dual_g6_pending_commands,
+                        commands == null || commands.length == 0 ? getString(R.string.dual_g6_none) : TextUtils.join(", ", commands));
     }
 
     private void error(Exception error) {

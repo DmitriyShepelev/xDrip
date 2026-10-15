@@ -1333,6 +1333,15 @@ public class Ob1G5StateMachine {
         }
     }
 
+    public static String[] getQueueItemNames() {
+        synchronized (commandQueue) {
+            final String[] names = new String[commandQueue.size()];
+            int index = 0;
+            for (Ob1Work item : commandQueue) names[index++] = item.text;
+            return names;
+        }
+    }
+
     private static boolean acceptCommands() {
         return com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.collectorAllowed()
                 && DexCollectionType.hasDexcomRaw() && Pref.getBooleanDefaultFalse("ob1_g5_use_transmitter_alg");

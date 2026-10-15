@@ -14,6 +14,7 @@ import com.activeandroid.query.Select;
 import com.eveningoutpost.dexdrip.GcmActivity;
 import com.eveningoutpost.dexdrip.NewDataObserver;
 import com.eveningoutpost.dexdrip.RobolectricTestWithConfig;
+import com.eveningoutpost.dexdrip.g5model.CalibrationState;
 import com.eveningoutpost.dexdrip.g5model.G6CalibrationParameters;
 import com.eveningoutpost.dexdrip.g5model.DexSyncKeeper;
 import com.eveningoutpost.dexdrip.g5model.DexTimeKeeper;
@@ -23,6 +24,7 @@ import com.eveningoutpost.dexdrip.models.BloodTest;
 import com.eveningoutpost.dexdrip.models.JoH;
 import com.eveningoutpost.dexdrip.models.Sensor;
 import com.eveningoutpost.dexdrip.models.Treatments;
+import com.eveningoutpost.dexdrip.services.G5BaseService;
 import com.eveningoutpost.dexdrip.services.Ob1G5CollectionService;
 import com.eveningoutpost.dexdrip.services.SyncService;
 import com.eveningoutpost.dexdrip.utilitymodels.BgSendQueue;
@@ -108,6 +110,7 @@ public class DualG6Test extends RobolectricTestWithConfig {
         field(Ob1G5StateMachine.class, "backup_loaded").set(null, false);
         field(Ob1G5CollectionService.class, "transmitterID").set(null, null);
         Ob1G5CollectionService.lastSensorState = null;
+        Ob1G5CollectionService.static_last_connected = 0;
     }
 
     // Simulate a fresh JVM by replacing all process-singleton stores. Production
@@ -774,6 +777,102 @@ public class DualG6Test extends RobolectricTestWithConfig {
         assertEquals(222, charts[1].getLineChartData().getLines().get(0).getValues().get(0).getY(), 0);
         assertEquals(0, DualG6.current().defaultProfile);
         activity.finish();
+    }
+
+    @Test
+    public void sensorDetailsUseEachProfilesOwnSessionBatteryAndConnection() throws Exception {
+        long now = JoH.tsl();
+        G6CalibrationParameters.setCurrentSensorCode("5915");
+        Sensor firstSensor = Sensor.create(now - Constants.HOUR_IN_MS * 3);
+        Ob1G5CollectionService.static_last_connected = now - Constants.MINUTE_IN_MS * 4;
+        PersistentStore.setLong(G5BaseService.G5_BATTERY_FROM_MARKER + pair.first, now - Constants.DAY_IN_MS);
+        PersistentStore.setBytes(G5BaseService.G5_BATTERY_MARKER + pair.first,
+                new byte[]{0x23, 0, 0, 0, 0, 0, 0, 0, 0, 0});
+        assertEquals(0, SensorData.snapshot().getLong("batteryTime"));
+        PersistentStore.setLong(G5BaseService.G5_BATTERY_FROM_MARKER + pair.first, 0);
+        PersistentStore.setBytes(G5BaseService.G5_BATTERY_MARKER + pair.first,
+                new byte[]{0x23, 0, 0x50, 0x0b, 0x38, 0x0b, 0, 0, 0, 0});
+        assertEquals(0, SensorData.snapshot().getLong("batteryTime"));
+        PersistentStore.setLong(G5BaseService.G5_BATTERY_FROM_MARKER + pair.first, now - Constants.DAY_IN_MS);
+        Bundle first = SensorData.snapshot();
+        assertEquals(pair.first, first.getString("transmitterId"));
+        assertEquals("5915", first.getString("sensorCode"));
+        assertEquals(firstSensor.started_at, first.getLong("sessionStarted"));
+        assertEquals(2896, first.getInt("batteryA"));
+        assertEquals(2872, first.getInt("batteryB"));
+
+        activate(true);
+        Bundle missing = SensorData.snapshot();
+        assertEquals(pair.second, missing.getString("transmitterId"));
+        assertNull(missing.getString("sensorCode"));
+        assertEquals(0, missing.getLong("sessionStarted"));
+        assertEquals(0, missing.getLong("batteryTime"));
+        assertEquals(0, missing.getLong("lastConnected"));
+        G6CalibrationParameters.setCurrentSensorCode("0000");
+        Sensor secondSensor = Sensor.create(now - Constants.MINUTE_IN_MS * 10);
+        Ob1G5CollectionService.lastSensorState = CalibrationState.WarmingUp;
+        Ob1G5CollectionService.static_last_connected = now - Constants.MINUTE_IN_MS;
+        Bundle second = SensorData.snapshot();
+        assertEquals("0000", second.getString("sensorCode"));
+        assertEquals(secondSensor.started_at, second.getLong("sessionStarted"));
+        assertEquals("Warming Up", second.getString("state"));
+        assertEquals(now - Constants.MINUTE_IN_MS, second.getLong("lastConnected"));
+        assertEquals(0, second.getLong("batteryTime"));
+
+        activate(false);
+        assertEquals("5915", SensorData.snapshot().getString("sensorCode"));
+        assertEquals(firstSensor.started_at, SensorData.snapshot().getLong("sessionStarted"));
+        SensorsActivity activity = org.robolectric.Robolectric.buildActivity(SensorsActivity.class).create().get();
+        java.lang.reflect.Method render = SensorsActivity.class.getDeclaredMethod(
+                "render", int.class, Bundle.class, String.class);
+        render.setAccessible(true);
+        android.widget.TextView[] details = (android.widget.TextView[]) field(
+                SensorsActivity.class, "details").get(activity);
+        render.invoke(activity, 0, first, null);
+        render.invoke(activity, 1, missing, null);
+        assertTrue(details[0].getText().toString().contains("2896/2872 mV"));
+        assertTrue(details[0].getText().toString().contains("5915"));
+        assertTrue(details[1].getText().toString().contains("No active local session"));
+        assertTrue(details[1].getText().toString().contains("None since collector started"));
+        assertTrue(details[1].getText().toString().contains("Battery: Not available"));
+        render.invoke(activity, 1, second, null);
+        assertTrue(details[1].getText().toString().contains("Warming Up"));
+        assertTrue(details[1].getText().toString().contains("0000"));
+        assertFalse(details[1].getText().toString().contains("2896"));
+        render.invoke(activity, 1, first, null);
+        assertTrue(details[1].getText().toString().contains("different transmitter"));
+        assertFalse(details[1].getText().toString().contains("2896"));
+        activity.finish();
+    }
+
+    @Test
+    public void snapshotListsAllPendingNativeCommandsOnlyForItsCollector() throws Exception {
+        DexTimeKeeper.updateAge(pair.first, 86400);
+        DexSyncKeeper.store(pair.first);
+        Bundle request = DualG6.request(base, pair, 0);
+        request.putString("code", "5915");
+        SensorData.command("start", request);
+        Ob1G5StateMachine.addCalibration(120, JoH.tsl());
+        String[] pending = SensorData.snapshot().getStringArray("pendingCommands");
+        assertEquals(2, pending.length);
+        assertEquals("Start G6 Sensor", pending[0]);
+        assertTrue(pending[1].startsWith("Calibrate "));
+        assertEquals(2, Ob1G5StateMachine.queueSize());
+        SensorsActivity activity = org.robolectric.Robolectric.buildActivity(SensorsActivity.class).create().get();
+        java.lang.reflect.Method render = SensorsActivity.class.getDeclaredMethod(
+                "render", int.class, Bundle.class, String.class);
+        render.setAccessible(true);
+        render.invoke(activity, 0, SensorData.snapshot(), null);
+        android.widget.TextView[] details = (android.widget.TextView[]) field(
+                SensorsActivity.class, "details").get(activity);
+        assertTrue(details[0].getText().toString().contains("Start G6 Sensor, Calibrate"));
+        activity.finish();
+        activate(true);
+        Bundle secondary = SensorData.snapshot();
+        assertArrayEquals(new String[0], secondary.getStringArray("pendingCommands"));
+        activate(false);
+        Ob1G5StateMachine.restoreQueue();
+        assertArrayEquals(pending, SensorData.snapshot().getStringArray("pendingCommands"));
     }
 
     @Test

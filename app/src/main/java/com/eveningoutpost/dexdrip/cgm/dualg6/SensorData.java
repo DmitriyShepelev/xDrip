@@ -2,13 +2,15 @@ package com.eveningoutpost.dexdrip.cgm.dualg6;
 
 import android.os.Bundle;
 
-import com.eveningoutpost.dexdrip.g5model.G6CalibrationParameters;
-import com.eveningoutpost.dexdrip.g5model.Ob1G5StateMachine;
+import com.eveningoutpost.dexdrip.g5model.BatteryInfoRxMessage;
 import com.eveningoutpost.dexdrip.g5model.DexSyncKeeper;
 import com.eveningoutpost.dexdrip.g5model.DexTimeKeeper;
+import com.eveningoutpost.dexdrip.g5model.G6CalibrationParameters;
+import com.eveningoutpost.dexdrip.g5model.Ob1G5StateMachine;
 import com.eveningoutpost.dexdrip.models.BgReading;
 import com.eveningoutpost.dexdrip.models.JoH;
 import com.eveningoutpost.dexdrip.models.Sensor;
+import com.eveningoutpost.dexdrip.services.G5BaseService;
 import com.eveningoutpost.dexdrip.services.Ob1G5CollectionService;
 import com.eveningoutpost.dexdrip.utilitymodels.Constants;
 import com.eveningoutpost.dexdrip.utilitymodels.PersistentStore;
@@ -37,6 +39,18 @@ public final class SensorData {
         result.putStringArray("sessions", sessions);
         Sensor sensor = Sensor.currentSensor();
         result.putBoolean("active", sensor != null);
+        result.putLong("sessionStarted", sensor == null ? 0 : sensor.started_at);
+        String transmitter = DualG6.transmitterId();
+        result.putString("transmitterId", transmitter);
+        result.putString("sensorCode", G6CalibrationParameters.getCurrentSensorCode());
+        result.putLong("lastConnected", Ob1G5CollectionService.static_last_connected);
+        long batteryTime = PersistentStore.getLong(G5BaseService.G5_BATTERY_FROM_MARKER + transmitter);
+        BatteryInfoRxMessage battery = Ob1G5StateMachine.getBatteryDetails(transmitter);
+        if (batteryTime > 0 && battery != null && battery.voltagea > 0 && battery.voltageb > 0) {
+            result.putInt("batteryA", battery.voltagea);
+            result.putInt("batteryB", battery.voltageb);
+            result.putLong("batteryTime", batteryTime);
+        }
         BgReading latest = BgReading.last();
         result.putLong("latestTime", latest == null ? 0 : latest.timestamp);
         result.putDouble("latestGlucose", latest == null ? 0 : latest.calculated_value);
@@ -44,6 +58,7 @@ public final class SensorData {
                 ? "Waiting for transmitter" : Ob1G5CollectionService.lastSensorState.getText());
         result.putString("notice", PersistentStore.getString("dual-g6-notice"));
         result.putString("queue", Ob1G5StateMachine.getFirstQueueItemName());
+        result.putStringArray("pendingCommands", Ob1G5StateMachine.getQueueItemNames());
         return result;
     }
 
