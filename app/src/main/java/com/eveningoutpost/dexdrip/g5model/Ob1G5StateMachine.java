@@ -33,6 +33,7 @@ import com.eveningoutpost.dexdrip.utils.PowerStateReceiver;
 import com.eveningoutpost.dexdrip.utils.bt.Mimeograph;
 import com.eveningoutpost.dexdrip.wearintegration.WatchUpdaterService;
 import com.eveningoutpost.dexdrip.xdrip;
+import com.google.gson.JsonParseException;
 import com.google.gson.reflect.TypeToken;
 import com.polidea.rxandroidble2.RxBleConnection;
 import com.polidea.rxandroidble2.exceptions.BleCannotSetCharacteristicNotificationException;
@@ -135,6 +136,7 @@ public class Ob1G5StateMachine {
     private static volatile BgReading lastGlucoseBgReading;
     private static volatile AuthRequestTxMessage lastAuthPacket;
     private static volatile boolean backup_loaded = false;
+    private static volatile boolean queueRecoveryFailed = false;
     private static final int OLDEST_RAW = 300 * 24 * 60 * 60; // 300 days
     private static volatile long relAutoSessionStartTime = HOUR_IN_MS * 3;
 
@@ -1233,6 +1235,7 @@ public class Ob1G5StateMachine {
         final String queue_json = extractQueueJson();
         if (!(queue_json == null ? "" : queue_json).equals(PersistentStore.getString(PREF_SAVED_QUEUE))) {
             PersistentStore.setString(PREF_SAVED_QUEUE, queue_json);
+            queueRecoveryFailed = false;
             UserError.Log.d(TAG, "Saved queue stream backup: " + queue_json);
         }
     }
@@ -1251,25 +1254,41 @@ public class Ob1G5StateMachine {
     @SuppressWarnings("WeakerAccess")
     public static void injectQueueJson(String json) {
         try {
-            if (json == null || json.length() == 0) return;
-            final Type queueType = new TypeToken<ArrayList<Ob1Work>>() {
-            }.getType();
-            final List<Ob1Work> queue = new com.google.gson.GsonBuilder()
-                    .excludeFieldsWithoutExposeAnnotation()
-                    .registerTypeAdapter(BaseMessage.class, new NativeCommandDeserializer())
-                    .create().fromJson(json, queueType);
+            if (json == null || json.length() == 0) {
+                queueRecoveryFailed = false;
+                return;
+            }
+            final List<Ob1Work> queue = parseQueueJson(json);
             synchronized (commandQueue) {
                 commandQueue.clear();
                 commandQueue.addAll(queue);
             }
+            queueRecoveryFailed = false;
             UserError.Log.d(TAG, "Replaced queue with stream: " + json);
         } catch (Exception e) {
+            queueRecoveryFailed = true;
             UserError.Log.d(TAG, "Got error processing queue injection: " + e);
             if (com.eveningoutpost.dexdrip.cgm.dualg6.DualG6.enabledAtStartup()) {
                 JoH.showNotification("Native command recovery failed", "Open Sensors and check the pending command",
                         null, Constants.G5_START_REJECT, false, false, false);
             }
         }
+    }
+
+    private static List<Ob1Work> parseQueueJson(String json) {
+        final Type queueType = new TypeToken<ArrayList<Ob1Work>>() {
+        }.getType();
+        final List<Ob1Work> queue = new com.google.gson.GsonBuilder()
+                .excludeFieldsWithoutExposeAnnotation()
+                .registerTypeAdapter(BaseMessage.class, new NativeCommandDeserializer())
+                .create().fromJson(json, queueType);
+        if (queue == null) throw new JsonParseException("Invalid native command queue");
+        for (Ob1Work item : queue) {
+            if (item == null || item.msg == null || item.text == null || item.text.isEmpty()) {
+                throw new JsonParseException("Invalid native command queue item");
+            }
+        }
+        return queue;
     }
 
     public static String extractDexTime() {
@@ -1330,6 +1349,39 @@ public class Ob1G5StateMachine {
         synchronized (commandQueue) {
             final Ob1Work item = commandQueue.peek();
             return item != null ? item.text : "";
+        }
+    }
+
+    public static String[] getQueueItemNames() {
+        synchronized (commandQueue) {
+            Iterable<Ob1Work> items = commandQueue;
+            int count = commandQueue.size();
+            if (queueRecoveryFailed) {
+                throw new IllegalStateException("Saved native command recovery failed");
+            }
+            if (count == 0 && !backup_loaded) {
+                // Inspect saved commands without restoring them into the live collector queue.
+                String saved = PersistentStore.getString(PREF_SAVED_QUEUE);
+                if (saved != null && !saved.isEmpty()) {
+                    try {
+                        List<Ob1Work> stored = parseQueueJson(saved);
+                        if (stored == null) throw new IllegalStateException("Saved native command queue is empty");
+                        items = stored;
+                        count = stored.size();
+                    } catch (RuntimeException e) {
+                        throw new IllegalStateException("Cannot read saved native command queue", e);
+                    }
+                }
+            }
+            final String[] names = new String[count];
+            int index = 0;
+            for (Ob1Work item : items) {
+                if (item == null || item.msg == null || item.text == null || item.text.isEmpty()) {
+                    throw new IllegalStateException("Invalid saved native command queue");
+                }
+                names[index++] = item.text;
+            }
+            return names;
         }
     }
 
@@ -1515,7 +1567,7 @@ public class Ob1G5StateMachine {
             if (!commandQueue.isEmpty()) {
                 final Ob1Work unit = commandQueue.poll();
                 if (unit != null) {
-                    changed = true;
+                    changed = unit.streamable();
                     reprocessTxMessage(unit.msg);
                     if (unit.retry < 5 && JoH.msSince(unit.timestamp) < HOUR_IN_MS * 8) {
                         unit.preWrite();

@@ -2094,6 +2094,11 @@ public class Ob1G5CollectionService extends G5BaseService {
         }
     }
 
+    public static CalibrationState lastKnownSensorState() {
+        loadCalibrationStateAsRequired();
+        return lastSensorState;
+    }
+
     public static boolean isG5ActiveButUnknownState() {
         loadCalibrationStateAsRequired();
         return (lastSensorState == null || lastSensorState == CalibrationState.Unknown)

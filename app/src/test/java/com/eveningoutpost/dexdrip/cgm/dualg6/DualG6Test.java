@@ -14,15 +14,20 @@ import com.activeandroid.query.Select;
 import com.eveningoutpost.dexdrip.GcmActivity;
 import com.eveningoutpost.dexdrip.NewDataObserver;
 import com.eveningoutpost.dexdrip.RobolectricTestWithConfig;
+import com.eveningoutpost.dexdrip.g5model.BaseMessage;
+import com.eveningoutpost.dexdrip.g5model.BatteryInfoTxMessage;
+import com.eveningoutpost.dexdrip.g5model.CalibrationState;
 import com.eveningoutpost.dexdrip.g5model.G6CalibrationParameters;
 import com.eveningoutpost.dexdrip.g5model.DexSyncKeeper;
 import com.eveningoutpost.dexdrip.g5model.DexTimeKeeper;
 import com.eveningoutpost.dexdrip.g5model.Ob1G5StateMachine;
+import com.eveningoutpost.dexdrip.g5model.Ob1Work;
 import com.eveningoutpost.dexdrip.models.BgReading;
 import com.eveningoutpost.dexdrip.models.BloodTest;
 import com.eveningoutpost.dexdrip.models.JoH;
 import com.eveningoutpost.dexdrip.models.Sensor;
 import com.eveningoutpost.dexdrip.models.Treatments;
+import com.eveningoutpost.dexdrip.services.G5BaseService;
 import com.eveningoutpost.dexdrip.services.Ob1G5CollectionService;
 import com.eveningoutpost.dexdrip.services.SyncService;
 import com.eveningoutpost.dexdrip.utilitymodels.BgSendQueue;
@@ -106,8 +111,10 @@ public class DualG6Test extends RobolectricTestWithConfig {
     private void clearQueue() throws Exception {
         ((Collection<?>) field(Ob1G5StateMachine.class, "commandQueue").get(null)).clear();
         field(Ob1G5StateMachine.class, "backup_loaded").set(null, false);
+        field(Ob1G5StateMachine.class, "queueRecoveryFailed").set(null, false);
         field(Ob1G5CollectionService.class, "transmitterID").set(null, null);
         Ob1G5CollectionService.lastSensorState = null;
+        Ob1G5CollectionService.static_last_connected = 0;
     }
 
     // Simulate a fresh JVM by replacing all process-singleton stores. Production
@@ -774,6 +781,206 @@ public class DualG6Test extends RobolectricTestWithConfig {
         assertEquals(222, charts[1].getLineChartData().getLines().get(0).getValues().get(0).getY(), 0);
         assertEquals(0, DualG6.current().defaultProfile);
         activity.finish();
+    }
+
+    @Test
+    public void sensorDetailsUseEachProfilesOwnSessionBatteryAndConnection() throws Exception {
+        long now = JoH.tsl();
+        G6CalibrationParameters.setCurrentSensorCode("5915");
+        Sensor firstSensor = Sensor.create(now - Constants.HOUR_IN_MS * 3);
+        Ob1G5CollectionService.static_last_connected = now - Constants.MINUTE_IN_MS * 4;
+        PersistentStore.setLong(G5BaseService.G5_BATTERY_FROM_MARKER + pair.first, now - Constants.DAY_IN_MS);
+        PersistentStore.setBytes(G5BaseService.G5_BATTERY_MARKER + pair.first,
+                new byte[]{0x23, 0, 0, 0, 0, 0, 0, 0, 0, 0});
+        assertEquals(0, SensorData.snapshot().getLong("batteryTime"));
+        PersistentStore.setLong(G5BaseService.G5_BATTERY_FROM_MARKER + pair.first, 0);
+        PersistentStore.setBytes(G5BaseService.G5_BATTERY_MARKER + pair.first,
+                new byte[]{0x23, 0, 0x2c, 0x01, 0x27, 0x01, 0, 0, 0, 0});
+        assertEquals(0, SensorData.snapshot().getLong("batteryTime"));
+        PersistentStore.setLong(G5BaseService.G5_BATTERY_FROM_MARKER + pair.first, now - Constants.DAY_IN_MS);
+        Bundle first = SensorData.snapshot();
+        assertEquals(pair.first, first.getString("transmitterId"));
+        assertEquals("5915", first.getString("sensorCode"));
+        assertEquals(firstSensor.started_at, first.getLong("sessionStarted"));
+        assertEquals(300, first.getInt("batteryA"));
+        assertEquals(295, first.getInt("batteryB"));
+
+        activate(true);
+        Bundle missing = SensorData.snapshot();
+        assertEquals(pair.second, missing.getString("transmitterId"));
+        assertNull(missing.getString("sensorCode"));
+        assertEquals(0, missing.getLong("sessionStarted"));
+        assertEquals(0, missing.getLong("batteryTime"));
+        assertEquals(0, missing.getLong("lastConnected"));
+        G6CalibrationParameters.setCurrentSensorCode("0000");
+        Sensor secondSensor = Sensor.create(now - Constants.MINUTE_IN_MS * 10);
+        Ob1G5CollectionService.lastSensorState = CalibrationState.WarmingUp;
+        Ob1G5CollectionService.static_last_connected = now - Constants.MINUTE_IN_MS;
+        Bundle second = SensorData.snapshot();
+        assertEquals("0000", second.getString("sensorCode"));
+        assertEquals(secondSensor.started_at, second.getLong("sessionStarted"));
+        assertEquals("Warming Up", second.getString("state"));
+        assertEquals(now - Constants.MINUTE_IN_MS, second.getLong("lastConnected"));
+        assertEquals(0, second.getLong("batteryTime"));
+
+        activate(false);
+        assertEquals("5915", SensorData.snapshot().getString("sensorCode"));
+        assertEquals(firstSensor.started_at, SensorData.snapshot().getLong("sessionStarted"));
+        SensorsActivity activity = org.robolectric.Robolectric.buildActivity(SensorsActivity.class).create().get();
+        java.lang.reflect.Method render = SensorsActivity.class.getDeclaredMethod(
+                "render", int.class, Bundle.class, String.class);
+        render.setAccessible(true);
+        android.widget.TextView[] details = (android.widget.TextView[]) field(
+                SensorsActivity.class, "details").get(activity);
+        render.invoke(activity, 0, first, null);
+        render.invoke(activity, 1, missing, null);
+        assertTrue(details[0].getText().toString().contains("300/295 (checked"));
+        assertTrue(details[0].getText().toString().contains("5915"));
+        assertTrue(details[1].getText().toString().contains("No active local session"));
+        assertTrue(details[1].getText().toString().contains("None since collector started"));
+        assertTrue(details[1].getText().toString().contains("Battery: Not available"));
+        render.invoke(activity, 1, second, null);
+        assertTrue(details[1].getText().toString().contains("Warming Up"));
+        assertTrue(details[1].getText().toString().contains("0000"));
+        assertFalse(details[1].getText().toString().contains("300/295"));
+        render.invoke(activity, 1, first, null);
+        assertTrue(details[1].getText().toString().contains("different transmitter"));
+        assertFalse(details[1].getText().toString().contains("300/295"));
+        activity.finish();
+    }
+
+    @Test
+    public void secondarySummaryRestoresSavedTransmitterStateBeforeReconnect() throws Exception {
+        activate(true);
+        PersistentStore.setByte("ob1-state-store-", CalibrationState.WarmingUp.getValue());
+        PersistentStore.setLong("ob1-state-store-time", JoH.tsl());
+        assertTrue(PersistentStore.commit());
+        activate(false);
+        activate(true);
+        assertNull(Ob1G5CollectionService.lastSensorState);
+        JoH.clearRatelimit("ob1-load-sensor-state");
+        assertEquals(CalibrationState.WarmingUp.getText(), SensorData.snapshot().getString("state"));
+    }
+
+    @Test
+    public void snapshotListsAllPendingNativeCommandsOnlyForItsCollector() throws Exception {
+        DexTimeKeeper.updateAge(pair.first, 86400);
+        DexSyncKeeper.store(pair.first);
+        Bundle request = DualG6.request(base, pair, 0);
+        request.putString("code", "5915");
+        SensorData.command("start", request);
+        Ob1G5StateMachine.addCalibration(120, JoH.tsl());
+        String[] pending = SensorData.snapshot().getStringArray("pendingCommands");
+        assertEquals(2, pending.length);
+        assertEquals("Start G6 Sensor", pending[0]);
+        assertTrue(pending[1].startsWith("Calibrate "));
+        assertEquals(2, Ob1G5StateMachine.queueSize());
+        clearQueue();
+        assertEquals(0, Ob1G5StateMachine.queueSize());
+        assertArrayEquals(pending, SensorData.snapshot().getStringArray("pendingCommands"));
+        assertEquals(0, Ob1G5StateMachine.queueSize());
+        SensorsActivity activity = org.robolectric.Robolectric.buildActivity(SensorsActivity.class).create().get();
+        java.lang.reflect.Method render = SensorsActivity.class.getDeclaredMethod(
+                "render", int.class, Bundle.class, String.class);
+        render.setAccessible(true);
+        render.invoke(activity, 0, SensorData.snapshot(), null);
+        android.widget.TextView[] details = (android.widget.TextView[]) field(
+                SensorsActivity.class, "details").get(activity);
+        assertTrue(details[0].getText().toString().contains("Start G6 Sensor, Calibrate"));
+        assertEquals(0, Ob1G5StateMachine.queueSize());
+        activity.finish();
+        activate(true);
+        Bundle secondary = SensorData.snapshot();
+        assertArrayEquals(new String[0], secondary.getStringArray("pendingCommands"));
+        activate(false);
+        Ob1G5StateMachine.restoreQueue();
+        assertArrayEquals(pending, SensorData.snapshot().getStringArray("pendingCommands"));
+    }
+
+    @Test
+    public void unreadableSavedCommandsDoNotAppearAsNoPendingCommands() throws Exception {
+        PersistentStore.setString("Ob1-saved-queue", "{not valid json}");
+        try {
+            SensorData.snapshot();
+            fail("Corrupted saved commands were presented as an empty queue");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("Cannot read saved native command queue"));
+        }
+        Ob1G5StateMachine.restoreQueue();
+        assertEquals(0, Ob1G5StateMachine.queueSize());
+        try {
+            SensorData.snapshot();
+            fail("Failed queue recovery was presented as no pending commands");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("Saved native command recovery failed"));
+        }
+    }
+
+    @Test
+    public void failedQueueRecoverySurvivesHousekeepingAndBlocksNativeCommands() throws Exception {
+        String corrupt = "{not valid json}";
+        PersistentStore.setString("Ob1-saved-queue", corrupt);
+        Ob1G5StateMachine.restoreQueue();
+        java.lang.reflect.Method enqueue = Ob1G5StateMachine.class.getDeclaredMethod(
+                "enqueueCommand", BaseMessage.class, String.class);
+        enqueue.setAccessible(true);
+        Ob1Work housekeeping = (Ob1Work) enqueue.invoke(null, new BatteryInfoTxMessage(), "Query battery");
+        try {
+            SensorData.snapshot();
+            fail("Housekeeping hid a failed queue recovery");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("Saved native command recovery failed"));
+        }
+        housekeeping.retry = 5;
+        java.lang.reflect.Method process = Ob1G5StateMachine.class.getDeclaredMethod("processQueueCommand",
+                Ob1G5CollectionService.class, com.polidea.rxandroidble2.RxBleConnection.class);
+        process.setAccessible(true);
+        process.invoke(null, null, null);
+        assertEquals(corrupt, PersistentStore.getString("Ob1-saved-queue"));
+        assertEquals(0, Ob1G5StateMachine.queueSize());
+        try {
+            SensorData.snapshot();
+            fail("Draining housekeeping hid a failed queue recovery");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("Saved native command recovery failed"));
+        }
+        Bundle request = DualG6.request(base, pair, 0);
+        request.putString("code", "5915");
+        try {
+            SensorData.command("start", request);
+            fail("A command was accepted after failed queue recovery");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("Saved native command recovery failed"));
+        }
+        assertFalse(Sensor.isActive());
+        assertEquals(corrupt, PersistentStore.getString("Ob1-saved-queue"));
+    }
+
+    @Test
+    public void invalidSavedQueueEntriesFailBeforeAndAfterRestoration() throws Exception {
+        Ob1G5StateMachine.stopSensor();
+        com.google.gson.JsonArray saved = com.google.gson.JsonParser.parseString(
+                Ob1G5StateMachine.extractQueueJson()).getAsJsonArray();
+        saved.get(0).getAsJsonObject().remove("text");
+        for (String invalid : new String[]{"[{\"text\":\"Start G6 Sensor\"}]",
+                "[{\"msg\":null,\"text\":\"Start G6 Sensor\"}]", saved.toString(), "[null]", "null"}) {
+            clearQueue();
+            PersistentStore.setString("Ob1-saved-queue", invalid);
+            try {
+                SensorData.snapshot();
+                fail("Invalid saved command appeared as pending: " + invalid);
+            } catch (IllegalStateException expected) {
+                assertTrue(expected.getMessage().contains("Cannot read saved native command queue"));
+            }
+            Ob1G5StateMachine.restoreQueue();
+            assertEquals(0, Ob1G5StateMachine.queueSize());
+            try {
+                SensorData.snapshot();
+                fail("Invalid command was accepted by queue restoration: " + invalid);
+            } catch (IllegalStateException expected) {
+                assertTrue(expected.getMessage().contains("Saved native command recovery failed"));
+            }
+        }
     }
 
     @Test

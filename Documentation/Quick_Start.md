@@ -24,9 +24,15 @@ restart; Android may delay that restart when exact alarms are unavailable.
 There is **no automatic fallback**, averaging or substitution if the
 default is stale, warming up, stopped or unavailable.
 
-Both current readings and separate 24-hour graphs are available on the Sensors
-screen. Graph interaction never changes the default. Gaps and session boundaries
-break graph lines. Native session start (including the printed G6 code or `0000`),
+The Sensors screen shows both transmitters' read-only details together above
+their current readings and separate 24-hour graphs: last checked raw battery
+voltage readings (A/B), saved sensor code, local session start, last known
+transmitter state, last connection since the collector started, and pending commands. Missing
+details are shown as unavailable; a local session start alone does not prove
+that the transmitter accepted it. The regular Settings page remains tied to
+the selected default. Graph interaction never changes the default. Gaps and
+session boundaries break graph lines. Native session start (including the
+printed G6 code or `0000`),
 stop and fingerstick calibration controls explicitly name the target transmitter;
 commands wait for its next connection and normal G6 warmup still applies.
 Transmitter IDs cannot be reassigned to another configured history.
