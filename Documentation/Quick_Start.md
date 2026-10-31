@@ -35,7 +35,11 @@ session boundaries break graph lines. Native session start (including the
 printed G6 code or `0000`),
 stop and fingerstick calibration controls explicitly name the target transmitter;
 commands wait for its next connection and normal G6 warmup still applies.
-Transmitter IDs cannot be reassigned to another configured history.
+Transmitter IDs cannot be reassigned to the other configured history. To swap in
+a new transmitter (for example after expiry), stop that sensor's session, then
+use **Replace this transmitter** on the Sensors screen; its history is kept and
+both collectors restart. Each sensor's details also show transmitter days
+against the 100-day limit (180 for modified transmitters).
 If a previously activated pair's configuration is missing, collection stops
 rather than assigning either transmitter to the wrong history. Restore the
 matching pair configuration before collecting again. An interrupted first
@@ -44,8 +48,8 @@ setup can still reopen the original single-sensor collector.
 Disabling stops the other collector and retains both histories; single-sensor
 native G6 operation continues with the last explicitly selected default. Saved
 transmitter IDs remain locked even while dual collection is off: changing
-collection method or assigning a new transmitter to a saved history is not
-supported. Existing remote
+collection method is not supported, and replacing a transmitter requires dual
+collection to be on. Existing remote
 uploads may retain readings previously delivered from another default. Matching
 Wear builds clear displayed glucose and graphs when the source changes or has
 no reading, replace watch glucose/calibration history, and reject delayed

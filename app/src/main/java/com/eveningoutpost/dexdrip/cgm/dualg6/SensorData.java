@@ -6,6 +6,7 @@ import com.eveningoutpost.dexdrip.g5model.BatteryInfoRxMessage;
 import com.eveningoutpost.dexdrip.g5model.CalibrationState;
 import com.eveningoutpost.dexdrip.g5model.DexSyncKeeper;
 import com.eveningoutpost.dexdrip.g5model.DexTimeKeeper;
+import com.eveningoutpost.dexdrip.g5model.FirmwareCapability;
 import com.eveningoutpost.dexdrip.g5model.G6CalibrationParameters;
 import com.eveningoutpost.dexdrip.g5model.Ob1G5StateMachine;
 import com.eveningoutpost.dexdrip.models.BgReading;
@@ -45,6 +46,10 @@ public final class SensorData {
         result.putString("transmitterId", transmitter);
         result.putString("sensorCode", G6CalibrationParameters.getCurrentSensorCode());
         result.putLong("lastConnected", Ob1G5CollectionService.static_last_connected);
+        result.putBoolean("sensorStarted", Ob1G5CollectionService.isG5SensorStarted());
+        result.putInt("transmitterDays", DexTimeKeeper.getTransmitterAgeInDays(transmitter));
+        result.putInt("transmitterDayLimit", FirmwareCapability.isTransmitterModified(transmitter)
+                ? 180 : DexTimeKeeper.MAX_AGE_DAYS);
         long batteryTime = PersistentStore.getLong(G5BaseService.G5_BATTERY_FROM_MARKER + transmitter);
         BatteryInfoRxMessage battery = Ob1G5StateMachine.getBatteryDetails(transmitter);
         if (batteryTime > 0 && battery != null && battery.voltagea > 0 && battery.voltageb > 0) {

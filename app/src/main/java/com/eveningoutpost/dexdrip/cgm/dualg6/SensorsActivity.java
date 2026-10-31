@@ -42,6 +42,7 @@ public final class SensorsActivity extends BaseAppCompatActivity {
     private final TextView[] readings = new TextView[2];
     private final TextView[] details = new TextView[2];
     private final LineChartView[] charts = new LineChartView[2];
+    private final Bundle[] snapshots = new Bundle[2];
     private DualG6.State state;
     private boolean visible;
     private boolean loading;
@@ -152,7 +153,40 @@ public final class SensorsActivity extends BaseAppCompatActivity {
             calibrate.setText(R.string.dual_g6_calibrate);
             calibrate.setOnClickListener(view -> input(selected, "calibrate"));
             layout.addView(calibrate);
+            Button replace = new Button(this);
+            replace.setText(R.string.dual_g6_replace);
+            replace.setOnClickListener(view -> replace(selected));
+            layout.addView(replace);
         }
+    }
+
+    private void replace(int profile) {
+        if (!replaceable(snapshots[profile])) {
+            new AlertDialog.Builder(this).setTitle(getString(R.string.dual_g6_replace_title, state.transmitter(profile)))
+                    .setMessage(R.string.dual_g6_replace_blocked)
+                    .setPositiveButton(android.R.string.ok, null).show();
+            return;
+        }
+        EditText id = new EditText(this);
+        id.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+        id.setSingleLine();
+        new AlertDialog.Builder(this).setTitle(getString(R.string.dual_g6_replace_title, state.transmitter(profile)))
+                .setView(id).setMessage(R.string.dual_g6_replace_help)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+                    try {
+                        confirmRestart(state.replace(profile, id.getText().toString()), profile);
+                    } catch (IllegalArgumentException | IllegalStateException e) {
+                        error(e);
+                    }
+                }).show();
+    }
+
+    static boolean replaceable(Bundle data) {
+        if (data == null) return false;
+        String[] commands = data.getStringArray("pendingCommands");
+        return !data.getBoolean("active") && !data.getBoolean("sensorStarted")
+                && (commands == null || commands.length == 0);
     }
 
     private void configure() {
@@ -173,16 +207,31 @@ public final class SensorsActivity extends BaseAppCompatActivity {
     }
 
     private void confirmRestart(DualG6.State next) {
+        confirmRestart(next, -1);
+    }
+
+    private void confirmRestart(DualG6.State next, int replacedProfile) {
         new AlertDialog.Builder(this).setTitle(R.string.dual_g6_confirm_default)
                 .setMessage(R.string.dual_g6_restart_warning)
                 .setNegativeButton(android.R.string.cancel, (dialog, which) -> recreate())
                 .setPositiveButton(android.R.string.ok, (dialog, which) -> {
                     try {
+                        // The displayed snapshot may predate a command queued since; recheck live state.
+                        if (replacedProfile >= 0 && !replaceable(liveSnapshot(replacedProfile))) {
+                            throw new IllegalStateException(getString(R.string.dual_g6_replace_blocked));
+                        }
                         DualG6.restart(this, next);
                     } catch (IllegalStateException | IllegalArgumentException | SecurityException e) {
                         error(e);
                     }
                 }).show();
+    }
+
+    private Bundle liveSnapshot(int profile) {
+        Bundle data = profile == state.defaultProfile ? SensorData.snapshot()
+                : getContentResolver().call(DualG6.secondaryUri(this), "snapshot", null,
+                DualG6.request(this, state, profile));
+        return data != null && state.transmitter(profile).equals(data.getString("transmitterId")) ? data : null;
     }
 
     private void input(int profile, String operation) {
@@ -261,6 +310,7 @@ public final class SensorsActivity extends BaseAppCompatActivity {
     private void render(int profile, Bundle data, String failure) {
         LineChartData chart = new LineChartData();
         boolean wrongTransmitter = data != null && !state.transmitter(profile).equals(data.getString("transmitterId"));
+        snapshots[profile] = wrongTransmitter ? null : data;
         String unavailable = getString(R.string.dual_g6_unavailable)
                 + (wrongTransmitter ? "\n" + getString(R.string.dual_g6_wrong_transmitter)
                 : failure == null ? "" : "\n" + failure);
@@ -308,6 +358,7 @@ public final class SensorsActivity extends BaseAppCompatActivity {
         return getString(R.string.dual_g6_sensor_title, state.transmitter(profile),
                 getString(profile == state.defaultProfile ? R.string.dual_g6_default : R.string.dual_g6_history_only))
                 + "\n" + getString(R.string.dual_g6_battery, battery)
+                + "\n" + getString(R.string.dual_g6_transmitter_days, transmitterDays(this, data))
                 + "\n" + getString(R.string.dual_g6_saved_code,
                         code == null || code.isEmpty() ? getString(R.string.dual_g6_not_available) : code)
                 + "\n" + getString(R.string.dual_g6_local_session,
@@ -317,6 +368,14 @@ public final class SensorsActivity extends BaseAppCompatActivity {
                         connected == 0 ? getString(R.string.dual_g6_no_connection) : format.format(new Date(connected)))
                 + "\n" + getString(R.string.dual_g6_pending_commands,
                         commands == null || commands.length == 0 ? getString(R.string.dual_g6_none) : TextUtils.join(", ", commands));
+    }
+
+    static String transmitterDays(android.content.Context context, Bundle data) {
+        int days = data.getInt("transmitterDays", -1);
+        int limit = data.getInt("transmitterDayLimit", 0);
+        if (days < 0 || limit <= 0) return context.getString(R.string.dual_g6_not_available);
+        return context.getString(days >= limit ? R.string.dual_g6_transmitter_expired
+                : R.string.dual_g6_transmitter_days_value, days, limit);
     }
 
     private void error(Exception error) {
