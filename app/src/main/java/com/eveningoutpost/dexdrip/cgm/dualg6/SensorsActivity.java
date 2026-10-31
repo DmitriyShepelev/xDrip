@@ -175,7 +175,7 @@ public final class SensorsActivity extends BaseAppCompatActivity {
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(android.R.string.ok, (dialog, which) -> {
                     try {
-                        confirmRestart(state.replace(profile, id.getText().toString()));
+                        confirmRestart(state.replace(profile, id.getText().toString()), profile);
                     } catch (IllegalArgumentException | IllegalStateException e) {
                         error(e);
                     }
@@ -207,16 +207,31 @@ public final class SensorsActivity extends BaseAppCompatActivity {
     }
 
     private void confirmRestart(DualG6.State next) {
+        confirmRestart(next, -1);
+    }
+
+    private void confirmRestart(DualG6.State next, int replacedProfile) {
         new AlertDialog.Builder(this).setTitle(R.string.dual_g6_confirm_default)
                 .setMessage(R.string.dual_g6_restart_warning)
                 .setNegativeButton(android.R.string.cancel, (dialog, which) -> recreate())
                 .setPositiveButton(android.R.string.ok, (dialog, which) -> {
                     try {
+                        // The displayed snapshot may predate a command queued since; recheck live state.
+                        if (replacedProfile >= 0 && !replaceable(liveSnapshot(replacedProfile))) {
+                            throw new IllegalStateException(getString(R.string.dual_g6_replace_blocked));
+                        }
                         DualG6.restart(this, next);
                     } catch (IllegalStateException | IllegalArgumentException | SecurityException e) {
                         error(e);
                     }
                 }).show();
+    }
+
+    private Bundle liveSnapshot(int profile) {
+        Bundle data = profile == state.defaultProfile ? SensorData.snapshot()
+                : getContentResolver().call(DualG6.secondaryUri(this), "snapshot", null,
+                DualG6.request(this, state, profile));
+        return data != null && state.transmitter(profile).equals(data.getString("transmitterId")) ? data : null;
     }
 
     private void input(int profile, String operation) {
