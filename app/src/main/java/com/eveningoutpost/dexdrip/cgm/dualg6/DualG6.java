@@ -88,6 +88,20 @@ public final class DualG6 {
             if (profile == defaultProfile) throw new IllegalArgumentException("Sensor is already the default");
             return new State(true, first, second, profile, generation + 1);
         }
+
+        /** Binds a profile's retained history to a new physical transmitter, e.g. after expiry. */
+        public State replace(int profile, String id) {
+            String next = normalizeId(id);
+            String old = transmitter(profile);
+            if (!enabled) throw new IllegalStateException("Configure and enable both sensors first");
+            if (!validId(next)) throw new IllegalArgumentException("Enter a valid six-character G6 transmitter ID");
+            if (next.equals(old)) throw new IllegalArgumentException("This sensor already uses " + next);
+            if (next.equals(transmitter(1 - profile))) {
+                throw new IllegalArgumentException(next + " is already the other sensor's transmitter");
+            }
+            return profile == 0 ? new State(true, next, second, defaultProfile, generation + 1)
+                    : new State(true, first, next, defaultProfile, generation + 1);
+        }
     }
 
     public static String normalizeId(String id) {

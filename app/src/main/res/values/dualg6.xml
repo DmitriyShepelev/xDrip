@@ -5,7 +5,7 @@
     <string name="dual_g6_enable">Collect two native G6 transmitters</string>
     <string name="dual_g6_disabled">Off by default. Requires two different G6 transmitters, native transmitter algorithm mode, and phone collection. Existing single-sensor operation is unchanged until enabled.</string>
     <string name="dual_g6_settings_invalid">Default sensor collection is stopped: restore G6 native transmitter algorithm, turn off fallback and watch collection, then reopen this screen. No other sensor will be used as the default automatically.</string>
-    <string name="dual_g6_locked_transmitter">This transmitter ID is bound to a saved sensor history and cannot be changed while the G6 pair is retained.</string>
+    <string name="dual_g6_locked_transmitter">This transmitter ID is bound to a saved sensor history. To change it, use Sensors (two native G6) → Replace this transmitter.</string>
     <string name="dual_g6_disabled_pair_warning">Saved G6 histories still require native G6 collection. Restore native settings before expecting readings or alerts from the retained default.</string>
     <string name="dual_g6_default_option">Default: %1$s</string>
     <string name="dual_g6_sensor_title">G6 %1$s — %2$s</string>
@@ -15,6 +15,13 @@
     <string name="dual_g6_not_available">Not available</string>
     <string name="dual_g6_none">None</string>
     <string name="dual_g6_battery">Battery: %1$s</string>
+    <string name="dual_g6_transmitter_days">Transmitter days: %1$s</string>
+    <string name="dual_g6_transmitter_days_value">%1$d of %2$d</string>
+    <string name="dual_g6_transmitter_expired">%1$d of %2$d — expired, no new sensor starts</string>
+    <string name="dual_g6_replace">Replace this transmitter</string>
+    <string name="dual_g6_replace_title">Replace G6 %1$s</string>
+    <string name="dual_g6_replace_help">Enter the six-character ID of the new transmitter. This sensor\'s history is kept and continues under the new transmitter; the old transmitter is no longer collected. After both collectors restart, wait for the first connection, then start a sensor session with its code. Stop collection in any other app connected to the new transmitter.</string>
+    <string name="dual_g6_replace_blocked">Wait until this sensor\'s details load, stop its sensor session, and let pending commands finish before replacing its transmitter.</string>
     <string name="dual_g6_battery_voltages">A/B %1$d/%2$d (checked %3$s)</string>
     <string name="dual_g6_saved_code">Saved sensor code: %1$s</string>
     <string name="dual_g6_local_session">Local session started: %1$s</string>

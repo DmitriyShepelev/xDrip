@@ -1084,6 +1084,55 @@ public class DualG6Test extends RobolectricTestWithConfig {
     }
 
     @Test
+    public void replacingATransmitterKeepsItsProfileAndRejectsConflicts() {
+        DualG6.State replaced = pair.replace(1, " 8hef56 ");
+        assertEquals(pair.first, replaced.first);
+        assertEquals("8HEF56", replaced.second);
+        assertEquals(pair.defaultProfile, replaced.defaultProfile);
+        assertEquals(pair.generation + 1, replaced.generation);
+        assertEquals("8HEF56", pair.replace(0, "8HEF56").first);
+        for (String invalid : Arrays.asList("", "123", pair.first, pair.second)) {
+            try {
+                pair.replace(1, invalid);
+                fail("Invalid replacement accepted: " + invalid);
+            } catch (IllegalArgumentException expected) { }
+        }
+        try {
+            new DualG6.State(false, pair.first, pair.second, 0, 2).replace(1, "8HEF56");
+            fail("Replacement accepted while dual collection is off");
+        } catch (IllegalStateException expected) { }
+    }
+
+    @Test
+    public void replacementRequiresAnIdleLoadedSensor() {
+        assertFalse(SensorsActivity.replaceable(null));
+        Bundle idle = new Bundle();
+        idle.putStringArray("pendingCommands", new String[0]);
+        assertTrue(SensorsActivity.replaceable(idle));
+        Bundle active = new Bundle(idle);
+        active.putBoolean("active", true);
+        assertFalse(SensorsActivity.replaceable(active));
+        Bundle started = new Bundle(idle);
+        started.putBoolean("sensorStarted", true);
+        assertFalse(SensorsActivity.replaceable(started));
+        Bundle pending = new Bundle(idle);
+        pending.putStringArray("pendingCommands", new String[]{"Calibrate"});
+        assertFalse(SensorsActivity.replaceable(pending));
+    }
+
+    @Test
+    public void transmitterDaysShowLimitAndExpiry() {
+        Bundle data = new Bundle();
+        assertEquals(xdrip.getAppContext().getString(com.eveningoutpost.dexdrip.R.string.dual_g6_not_available),
+                SensorsActivity.transmitterDays(xdrip.getAppContext(), data));
+        data.putInt("transmitterDays", 42);
+        data.putInt("transmitterDayLimit", 100);
+        assertEquals("42 of 100", SensorsActivity.transmitterDays(xdrip.getAppContext(), data));
+        data.putInt("transmitterDays", 110);
+        assertTrue(SensorsActivity.transmitterDays(xdrip.getAppContext(), data).contains("expired"));
+    }
+
+    @Test
     public void invalidDefaultAndTransmitterChangesAreRejected() {
         for (String invalid : Arrays.asList("", "8HAB12", "123", "8H!234", "8HIO12")) {
             try {
