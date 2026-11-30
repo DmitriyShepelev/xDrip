@@ -170,16 +170,34 @@ public final class SensorsActivity extends BaseAppCompatActivity {
         EditText id = new EditText(this);
         id.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
         id.setSingleLine();
+        id.setHint(R.string.dual_g6_replace_id_hint);
+        EditText code = new EditText(this);
+        code.setInputType(InputType.TYPE_CLASS_NUMBER);
+        code.setSingleLine();
+        code.setHint(R.string.dual_g6_replace_code_hint);
+        LinearLayout fields = new LinearLayout(this);
+        fields.setOrientation(LinearLayout.VERTICAL);
+        fields.addView(id);
+        fields.addView(code);
         new AlertDialog.Builder(this).setTitle(getString(R.string.dual_g6_replace_title, state.transmitter(profile)))
-                .setView(id).setMessage(R.string.dual_g6_replace_help)
+                .setView(fields).setMessage(R.string.dual_g6_replace_help)
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(android.R.string.ok, (dialog, which) -> {
                     try {
-                        confirmRestart(state.replace(profile, id.getText().toString()), profile);
+                        DualG6.State next = state.replace(profile, id.getText().toString());
+                        String pending = PendingStarts.validCode(code.getText().toString());
+                        confirmRestart(next, profile, () -> replacePendingStart(this,
+                                state.transmitter(profile), next.transmitter(profile), pending));
                     } catch (IllegalArgumentException | IllegalStateException e) {
                         error(e);
                     }
                 }).show();
+    }
+
+    /** A replaced transmitter's pending start is stale; the new one gets the entered code, if any. */
+    static void replacePendingStart(android.content.Context context, String old, String next, String code) {
+        PendingStarts.set(context, old, null);
+        PendingStarts.set(context, next, code);
     }
 
     static boolean replaceable(Bundle data) {
@@ -207,10 +225,10 @@ public final class SensorsActivity extends BaseAppCompatActivity {
     }
 
     private void confirmRestart(DualG6.State next) {
-        confirmRestart(next, -1);
+        confirmRestart(next, -1, null);
     }
 
-    private void confirmRestart(DualG6.State next, int replacedProfile) {
+    private void confirmRestart(DualG6.State next, int replacedProfile, Runnable beforeCommit) {
         new AlertDialog.Builder(this).setTitle(R.string.dual_g6_confirm_default)
                 .setMessage(R.string.dual_g6_restart_warning)
                 .setNegativeButton(android.R.string.cancel, (dialog, which) -> recreate())
@@ -220,7 +238,7 @@ public final class SensorsActivity extends BaseAppCompatActivity {
                         if (replacedProfile >= 0 && !replaceable(liveSnapshot(replacedProfile))) {
                             throw new IllegalStateException(getString(R.string.dual_g6_replace_blocked));
                         }
-                        DualG6.restart(this, next);
+                        DualG6.restart(this, next, beforeCommit);
                     } catch (IllegalStateException | IllegalArgumentException | SecurityException e) {
                         error(e);
                     }
@@ -263,9 +281,11 @@ public final class SensorsActivity extends BaseAppCompatActivity {
                 Bundle result = profile == state.defaultProfile ? SensorData.command(operation, request)
                         : getContentResolver().call(DualG6.secondaryUri(this), "command", operation, request);
                 if (result == null) throw new IllegalStateException(getString(R.string.dual_g6_unavailable));
+                String status = result.getString("status", "queued");
                 handler.post(() -> {
                     if (!visible) return;
-                    new AlertDialog.Builder(this).setMessage(R.string.dual_g6_queued)
+                    new AlertDialog.Builder(this).setMessage("pending".equals(status) ? R.string.dual_g6_start_pending
+                                    : "cancelled".equals(status) ? R.string.dual_g6_pending_cancelled : R.string.dual_g6_queued)
                             .setPositiveButton(android.R.string.ok, null).show();
                     load();
                 });
@@ -361,6 +381,7 @@ public final class SensorsActivity extends BaseAppCompatActivity {
                 + "\n" + getString(R.string.dual_g6_transmitter_days, transmitterDays(this, data))
                 + "\n" + getString(R.string.dual_g6_saved_code,
                         code == null || code.isEmpty() ? getString(R.string.dual_g6_not_available) : code)
+                + pendingStart(this, data)
                 + "\n" + getString(R.string.dual_g6_local_session,
                         started == 0 ? getString(R.string.dual_g6_no_local_session) : format.format(new Date(started)))
                 + "\n" + getString(R.string.dual_g6_transmitter_state, data.getString("state"))
@@ -368,6 +389,11 @@ public final class SensorsActivity extends BaseAppCompatActivity {
                         connected == 0 ? getString(R.string.dual_g6_no_connection) : format.format(new Date(connected)))
                 + "\n" + getString(R.string.dual_g6_pending_commands,
                         commands == null || commands.length == 0 ? getString(R.string.dual_g6_none) : TextUtils.join(", ", commands));
+    }
+
+    static String pendingStart(android.content.Context context, Bundle data) {
+        String code = data.getString("pendingCode");
+        return code == null ? "" : "\n" + context.getString(R.string.dual_g6_pending_start, code);
     }
 
     static String transmitterDays(android.content.Context context, Bundle data) {
