@@ -78,6 +78,7 @@ public class DualG6Test extends RobolectricTestWithConfig {
         base.getSharedPreferences("persist_g6_native_0", Context.MODE_PRIVATE).edit().clear().commit();
         base.getSharedPreferences("persist_g6_native_1", Context.MODE_PRIVATE).edit().clear().commit();
         new File(base.getFilesDir(), "dual-g6.json").delete();
+        new File(base.getFilesDir(), "dual-g6-pending-start.json").delete();
         DualG6.write(base, pair);
         activate(false);
         nativePreferences();
@@ -92,6 +93,7 @@ public class DualG6Test extends RobolectricTestWithConfig {
         clearQueue();
         ActiveAndroid.dispose();
         new File(base.getFilesDir(), "dual-g6.json").delete();
+        new File(base.getFilesDir(), "dual-g6-pending-start.json").delete();
         base.getSharedPreferences("dual_g6_phone_epoch", Context.MODE_PRIVATE).edit().clear().commit();
         DualG6.initialize(base, false);
         xdrip.setContextAlways(base);
@@ -1003,17 +1005,15 @@ public class DualG6Test extends RobolectricTestWithConfig {
         } catch (IllegalArgumentException expected) { }
         assertNull(Sensor.currentSensor());
         request.putString("code", "5915");
-        try {
-            SensorData.command("start", request);
-            fail("Unknown transmitter time was accepted as a native start command");
-        } catch (IllegalStateException expected) {
-            assertTrue(expected.getMessage().contains("Connect"));
-        }
+        Bundle pending = SensorData.command("start", request);
+        assertEquals("pending", pending.getString("status"));
         assertNull(Sensor.currentSensor());
         assertEquals("", Ob1G5StateMachine.getFirstQueueItemName());
+        assertEquals("5915", SensorData.snapshot().getString("pendingCode"));
         DexTimeKeeper.updateAge(pair.second, 86400);
         DexSyncKeeper.store(pair.second);
         SensorData.command("start", request);
+        assertNull(SensorData.snapshot().getString("pendingCode"));
         assertNotNull(Sensor.currentSensor());
         assertEquals("5915", G6CalibrationParameters.getCurrentSensorCode());
         assertTrue(Ob1G5StateMachine.getFirstQueueItemName().contains("Start G6 Sensor"));
@@ -1081,6 +1081,84 @@ public class DualG6Test extends RobolectricTestWithConfig {
             SensorsActivity.calibrationMgdl("400.5", false);
             fail("A rounded value over 400 mg/dL was accepted");
         } catch (NumberFormatException expected) { }
+    }
+
+    @Test
+    public void pendingStartWaitsForTheTransmitterThenStartsOnce() throws Exception {
+        activate(true);
+        PendingStarts.set(base, "8HEF56", "9759");
+        Bundle request = DualG6.request(base, pair, 1);
+        request.putString("code", "5915");
+        assertEquals("pending", SensorData.command("start", request).getString("status"));
+        SensorData.applyPendingStart(CalibrationState.Stopped);
+        assertNull("Started before transmitter time was known", Sensor.currentSensor());
+        DexTimeKeeper.updateAge(pair.second, 86400);
+        DexSyncKeeper.store(pair.second);
+        SensorData.applyPendingStart(CalibrationState.Unknown);
+        assertEquals("5915", PendingStarts.code(base, pair.second));
+        java.lang.reflect.Method enqueue = Ob1G5StateMachine.class.getDeclaredMethod(
+                "enqueueCommand", BaseMessage.class, String.class);
+        enqueue.setAccessible(true);
+        enqueue.invoke(null, new BatteryInfoTxMessage(), "Query battery");
+        SensorData.applyPendingStart(CalibrationState.Stopped);
+        assertNotNull("A routine query blocked the pending start", Sensor.currentSensor());
+        assertEquals("5915", G6CalibrationParameters.getCurrentSensorCode());
+        assertTrue(Ob1G5StateMachine.pendingStart());
+        assertNull(PendingStarts.code(base, pair.second));
+        assertNull("Unconfigured transmitter's pending start was kept", PendingStarts.code(base, "8HEF56"));
+        SensorData.applyPendingStart(CalibrationState.Stopped);
+        assertEquals(2, Ob1G5StateMachine.getQueueItemNames().length);
+    }
+
+    @Test
+    public void sessionStartedElsewhereDiscardsThePendingStart() throws Exception {
+        activate(true);
+        Bundle request = DualG6.request(base, pair, 1);
+        request.putString("code", "5915");
+        SensorData.command("start", request);
+        DexTimeKeeper.updateAge(pair.second, 86400);
+        DexSyncKeeper.store(pair.second);
+        SensorData.applyPendingStart(CalibrationState.WarmingUp);
+        assertNull(PendingStarts.code(base, pair.second));
+        SensorData.applyPendingStart(CalibrationState.Stopped);
+        assertNull("A stale code started a later session", Sensor.currentSensor());
+        assertFalse(Ob1G5StateMachine.pendingStart());
+    }
+
+    @Test
+    public void stopCancelsAPendingStartWithoutSendingACommand() throws Exception {
+        activate(true);
+        Bundle request = DualG6.request(base, pair, 1);
+        request.putString("code", "5915");
+        SensorData.command("start", request);
+        assertEquals("cancelled", SensorData.command("stop", DualG6.request(base, pair, 1)).getString("status"));
+        assertNull(PendingStarts.code(base, pair.second));
+        assertFalse(Ob1G5StateMachine.pendingStop());
+        DexTimeKeeper.updateAge(pair.second, 86400);
+        DexSyncKeeper.store(pair.second);
+        SensorData.applyPendingStart(CalibrationState.Stopped);
+        assertNull(Sensor.currentSensor());
+    }
+
+    @Test
+    public void replacementCodeIsOptionalAndReplacingAgainClearsIt() {
+        assertNull(PendingStarts.validCode("  "));
+        assertEquals("5915", PendingStarts.validCode(" 5915 "));
+        try {
+            PendingStarts.validCode("1234");
+            fail("Invalid sensor code accepted");
+        } catch (IllegalArgumentException expected) { }
+        PendingStarts.set(base, pair.second, "9759");
+        SensorsActivity.replacePendingStart(base, pair.second, "8HEF56", "5915");
+        assertNull(PendingStarts.code(base, pair.second));
+        assertEquals("5915", PendingStarts.code(base, "8hef56"));
+        SensorsActivity.replacePendingStart(base, "8HEF56", "8HGH78", null);
+        assertNull(PendingStarts.code(base, "8HEF56"));
+        assertNull(PendingStarts.code(base, "8HGH78"));
+        Bundle data = new Bundle();
+        assertEquals("", SensorsActivity.pendingStart(base, data));
+        data.putString("pendingCode", "5915");
+        assertTrue(SensorsActivity.pendingStart(base, data).contains("5915"));
     }
 
     @Test

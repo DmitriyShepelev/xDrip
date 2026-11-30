@@ -38,7 +38,12 @@ commands wait for its next connection and normal G6 warmup still applies.
 Transmitter IDs cannot be reassigned to the other configured history. To swap in
 a new transmitter (for example after expiry), stop that sensor's session, then
 use **Replace this transmitter** on the Sensors screen; its history is kept and
-both collectors restart. Each sensor's details also show transmitter days
+both collectors restart. The Replace dialog optionally takes the new sensor's
+code: it is saved for the new transmitter and that sensor session starts
+automatically after the transmitter's first connection (shown as "Pending
+start" in the sensor's details). Pressing Start before a transmitter has
+connected also saves the code this way; Stop, replacing the transmitter again,
+or a session the transmitter already reports cancels a pending start. Each sensor's details also show transmitter days
 against the 100-day limit (180 for modified transmitters).
 If a previously activated pair's configuration is missing, collection stops
 rather than assigning either transmitter to the wrong history. Restore the

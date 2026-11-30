@@ -20,7 +20,9 @@
     <string name="dual_g6_transmitter_expired">%1$d of %2$d — expired, no new sensor starts</string>
     <string name="dual_g6_replace">Replace this transmitter</string>
     <string name="dual_g6_replace_title">Replace G6 %1$s</string>
-    <string name="dual_g6_replace_help">Enter the six-character ID of the new transmitter. This sensor\'s history is kept and continues under the new transmitter; the old transmitter is no longer collected. After both collectors restart, wait for the first connection, then start a sensor session with its code. Stop collection in any other app connected to the new transmitter.</string>
+    <string name="dual_g6_replace_help">Enter the six-character ID of the new transmitter. This sensor\'s history is kept and continues under the new transmitter; the old transmitter is no longer collected. Optionally enter the new sensor\'s four-digit code (or 0000 for no code) now: it is saved and its session starts automatically after the new transmitter\'s first connection. Leave it blank to start the sensor later. Stop collection in any other app connected to the new transmitter.</string>
+    <string name="dual_g6_replace_id_hint">New transmitter ID</string>
+    <string name="dual_g6_replace_code_hint">Sensor code (optional)</string>
     <string name="dual_g6_replace_blocked">Wait until this sensor\'s details load, stop its sensor session, and let pending commands finish before replacing its transmitter.</string>
     <string name="dual_g6_battery_voltages">A/B %1$d/%2$d (checked %3$s)</string>
     <string name="dual_g6_saved_code">Saved sensor code: %1$s</string>
@@ -29,6 +31,7 @@
     <string name="dual_g6_transmitter_state">Last known transmitter state: %1$s</string>
     <string name="dual_g6_last_connection">Last connection: %1$s</string>
     <string name="dual_g6_no_connection">None since collector started</string>
+    <string name="dual_g6_pending_start">Pending start: code %1$s, waits for first connection</string>
     <string name="dual_g6_pending_commands">Pending commands: %1$s</string>
     <string name="dual_g6_last_notice">Last notice (may be old): %1$s</string>
     <string name="dual_g6_start">Start this sensor session</string>
@@ -41,10 +44,12 @@
     <string name="dual_g6_confirm_default">Confirm sensor configuration</string>
     <string name="dual_g6_restart_warning">xDrip will briefly restart both collectors. All glucose outputs will use only the selected default sensor, including alarms, speech, AndroidAPS, uploads and watches. If it has no current reading, there is no fallback to the other sensor. Matching Wear builds replace glucose history on source changes; older watches need a manual history reset. Remote upload systems retain previously delivered history.</string>
     <string name="dual_g6_code">G6 %1$s sensor code</string>
-    <string name="dual_g6_code_help">Enter the four-digit code printed on this sensor, or 0000 for no code. This starts only this transmitter. A command is queued until its next connection; normal G6 warmup still applies.</string>
+    <string name="dual_g6_code_help">Enter the four-digit code printed on this sensor, or 0000 for no code. This starts only this transmitter. A command is queued until its next connection; normal G6 warmup still applies. If this transmitter has not connected yet, the code is saved and the session starts automatically after its first connection.</string>
     <string name="dual_g6_fingerstick">Calibrate G6 %1$s</string>
     <string name="dual_g6_calibration_help">Enter a current fingerstick in your configured glucose units (40–400 mg/dL or 2.2–22.2 mmol/L). Only this transmitter receives the calibration.</string>
     <string name="dual_g6_queued">Command queued for the selected transmitter’s next connection. Check its sensor status for acceptance or rejection.</string>
+    <string name="dual_g6_start_pending">This transmitter has not connected yet. The sensor code is saved and the session starts automatically after its first connection. Stop this sensor session to cancel.</string>
+    <string name="dual_g6_pending_cancelled">Pending sensor start cancelled. Nothing was sent to the transmitter.</string>
     <string name="dual_g6_unavailable">This sensor is unavailable. No reading from the other sensor is substituted.</string>
     <string name="dual_g6_wrong_transmitter">Collector data belongs to a different transmitter. Reopen Sensors after both collectors restart.</string>
     <string name="dual_g6_no_reading">No reading from this sensor</string>

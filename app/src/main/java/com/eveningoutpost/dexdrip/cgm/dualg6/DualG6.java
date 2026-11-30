@@ -200,6 +200,10 @@ public final class DualG6 {
         return secondary;
     }
 
+    static Context storage() {
+        return storage == null ? xdrip.getAppContext() : storage;
+    }
+
     public static State current() {
         State state = lockedState.get();
         if (state != null) return state;
@@ -350,10 +354,17 @@ public final class DualG6 {
     }
 
     public static synchronized void write(Context context, State state) {
+        write(context, state, null);
+    }
+
+    // beforeCommit runs under the cross-process configuration lock, so collectors cannot
+    // observe its side effects against the old configuration.
+    private static synchronized void write(Context context, State state, Runnable beforeCommit) {
         AtomicFile file = file(context);
         FileOutputStream stream = null;
         try (FileOutputStream lockFile = new FileOutputStream(new File(context.getFilesDir(), "dual-g6.lock"), true);
              FileLock ignored = lockFile.getChannel().lock()) {
+            if (beforeCommit != null) beforeCommit.run();
             JSONObject json = new JSONObject();
             json.put("enabled", state.enabled);
             json.put("first", state.first);
@@ -401,6 +412,11 @@ public final class DualG6 {
     }
 
     public static synchronized void restart(Context context, State next) {
+        restart(context, next, null);
+    }
+
+    /** {@code beforeCommit} runs after validation and before the new configuration is published. */
+    public static synchronized void restart(Context context, State next, Runnable beforeCommit) {
         if (isSecondary()) throw new IllegalStateException("Only the main app can change the default");
         State old = current();
         if (!collectorAllowed() || next.generation != old.generation + 1) {
@@ -416,7 +432,7 @@ public final class DualG6 {
             throw new IllegalStateException("Cannot preserve G6 sensor session state");
         }
         // Commit before terminating either JVM: old callbacks fail closed on generation.
-        write(context, next);
+        write(context, next, beforeCommit);
         if (old.defaultProfile != next.defaultProfile) {
             com.eveningoutpost.dexdrip.utilitymodels.AlertPlayer.getPlayer().stopAlert(context, true, false);
         }

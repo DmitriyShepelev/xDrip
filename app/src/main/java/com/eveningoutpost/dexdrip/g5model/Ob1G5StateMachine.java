@@ -1659,6 +1659,7 @@ public class Ob1G5StateMachine {
                 DexSyncKeeper.store(getTransmitterID(), rxtimestamp, parent.static_last_connected, lastGlucosePacket);
             }
         }
+        com.eveningoutpost.dexdrip.cgm.dualg6.SensorData.applyPendingStart(glucose.calibrationState());
         if (glucose.usable() || (glucose.insufficient() && Pref.getBoolean("ob1_g5_use_insufficiently_calibrated", true))) {
             UserError.Log.d(TAG, "Got usable glucose data from transmitter!!");
 
