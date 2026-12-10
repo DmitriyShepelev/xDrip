@@ -1,3 +1,5 @@
+> **Modified fork** of [NightscoutFoundation/xDrip](https://github.com/NightscoutFoundation/xDrip) by Dmitriy Shepelev (2026), GPL-3.0. Changes include dual Dexcom G6 transmitter support, sensor-expiry alerts that bypass Do Not Disturb, Wear OS glucose tiles and snooze actions, and a CI release pipeline. Not a medical device; use at your own risk.
+
 # Nightscout xDrip
 > Enhanced personal research version of xDrip
 
